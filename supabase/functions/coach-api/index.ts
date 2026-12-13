@@ -1027,11 +1027,12 @@ async function handleGetReviewContext(
       dayIndexStart: startIdx,
       dayIndexEnd: endIdx,
     },
-    // Journal placé tôt dans la réponse : le bot lit le JSON tronqué (8000 chars),
-    // le journal doit rester visible pour être transmis au coach.
-    journal,
-    // Pratiques (cohérence, monde intérieur) : compactes, juste après le journal pour la même raison.
+    // Le bot lit le JSON tronqué (8000 chars) : pratiques et journal sont placés tôt.
+    // Pratiques (cohérence, monde intérieur) d'abord : compactes et bornées.
     pratiques,
+    // Journal ensuite : il peut dépasser la limite à lui seul. Trié du plus récent
+    // au plus ancien, la coupure ne perd que les entrées les plus anciennes.
+    journal,
     habits: {
       total: habits.length,
       analytics: habitAnalytics,
