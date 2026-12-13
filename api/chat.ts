@@ -4,6 +4,7 @@
  * ne sont pas bundlés → FUNCTION_INVOCATION_FAILED. Pattern identique à api/widgets/v2.ts.
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { windowLength } from './_habitWindow';
 
 // ─── Ollama client (inlined) ─────────────────────────────────────────────────
 
@@ -695,7 +696,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const habitRows = habits ?? [];
 
             // Habitudes actives aujourd'hui (créées avant aujourd'hui)
-            const active = habitRows.filter((h) => (h.total_days ?? 0) > todayIdx);
+            const active = habitRows.filter((h) => windowLength(h.total_days ?? 0, todayIdx) > todayIdx);
             const completed = active.length > 0
                 ? await (async () => {
                     let count = 0;

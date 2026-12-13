@@ -3,6 +3,7 @@
  * ce jour-là sont complétées (aligné sur le filtre habitudes restantes du summary).
  */
 import { dateToDayIndex } from './_dayIndex';
+import { windowLength } from '../_habitWindow';
 
 export const CHAIN_DAY_MIN_COMPLETION_RATIO = 0.5;
 
@@ -19,7 +20,7 @@ export function habitEligibleOnSummaryDay(habit: HabitForChain, dayIdx: number):
   }
   if (dayIdx < habitStartIdx) return false;
   const td = habit.total_days;
-  if (td != null && Number.isFinite(Number(td)) && dayIdx >= Number(td)) return false;
+  if (td != null && Number.isFinite(Number(td)) && dayIdx >= windowLength(Number(td), dayIdx)) return false;
   return true;
 }
 

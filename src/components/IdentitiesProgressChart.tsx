@@ -13,8 +13,6 @@ interface IdentityData {
     identity: Identity;
     score: number;
     habitCount: number;
-    completedDays: number;
-    totalDays: number;
 }
 
 const IdentitiesProgressChart: React.FC<IdentitiesProgressChartProps> = ({ identities, habits }) => {
@@ -23,17 +21,10 @@ const IdentitiesProgressChart: React.FC<IdentitiesProgressChartProps> = ({ ident
     // Préparer les données
     const chartData: IdentityData[] = identities.map(identity => {
         const linkedHabits = habits.filter(h => h.linkedIdentities.includes(identity.id));
-        const totalDays = linkedHabits.reduce((sum, h) => sum + h.totalDays, 0);
-        const completedDays = linkedHabits.reduce((sum, h) => {
-            return sum + h.progress.filter(Boolean).length;
-        }, 0);
-
         return {
             identity,
             score: calculateIdentityScore(identity.id, habits),
             habitCount: linkedHabits.length,
-            completedDays,
-            totalDays,
         };
     }).sort((a, b) => b.score - a.score); // Trier par score décroissant
 
@@ -97,7 +88,7 @@ const IdentitiesProgressChart: React.FC<IdentitiesProgressChartProps> = ({ ident
                                     </h4>
                                     <p className="text-xs text-slate-500">
                                         {data.habitCount} signal{data.habitCount > 1 ? 's' : ''}
-                                        {data.totalDays > 0 && ` · ${data.completedDays}/${data.totalDays} jours`}
+                                        {' · 30 derniers jours'}
                                     </p>
                                 </div>
                             </div>
@@ -150,7 +141,7 @@ const IdentitiesProgressChart: React.FC<IdentitiesProgressChartProps> = ({ ident
                                     <div className="bg-slate-900 text-white px-4 py-2 rounded-lg shadow-lg text-sm whitespace-nowrap">
                                         <div className="font-semibold mb-1">{data.identity.name}</div>
                                         <div className="text-xs opacity-90">
-                                            {data.score}% d'alignement
+                                            {data.score}% des 30 derniers jours avec une preuve
                                         </div>
                                         {data.identity.description && (
                                             <div className="text-xs opacity-75 mt-1 max-w-xs">

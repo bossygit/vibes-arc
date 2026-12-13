@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isOpenEnded } from '@/utils/habitWindow';
 import { Identity, Habit, ViewType, SkipsByHabit, GamificationState, Reward, UserPrefs, NotificationChannel, PrimingSession, EnvironmentMap, MilestoneAchievement, PendingMilestoneCelebration, Desire, DailyMood, Accuser, EmotionalFrequency, LifeExperiment, ExperimentDayEntry, ExperimentStatus, SegmentIntendingEntry, SegmentIntendingDraft, JournalEntry } from '@/types';
 import { ComputedTargets, FoodEntry, FoodEntryDraft, MealType, NutrientKey, NutritionProfile } from '@/types/nutrition';
 import SupabaseDatabaseClient from '@/database/supabase-client';
@@ -78,6 +79,7 @@ interface AppState {
     deleteHabit: (id: number) => void;
     toggleHabitDay: (habitId: number, dayIndex: number) => void;
     updateHabit: (id: number, updates: Partial<Habit>) => void;
+    setHabitPillar: (id: number, pillar: Habit['pillar']) => Promise<void>;
     linkHabitToIdentity: (habitId: number, identityId: number) => Promise<void>;
     unlinkHabitFromIdentity: (habitId: number, identityId: number) => Promise<void>;
     toggleSkipDay: (habitId: number, dayIndex: number) => void;
@@ -539,11 +541,16 @@ export const useAppStore = create<AppState>((set) => {
                     const newLen = dayIndex + 1;
                     const newProgress = [...currentHabit.progress, ...new Array(newLen - currentHabit.progress.length).fill(false)];
                     // Best-effort: mettre à jour la durée côté DB pour que le calendrier survive aux reloads
-                    try {
-                        await db.updateHabit(habitId, { totalDays: newLen });
-                    } catch { }
+                    // Un signal sans date de fin ne change pas de durée en base, sinon il en prendrait une.
+                    if (!isOpenEnded(currentHabit.totalDays)) {
+                        try {
+                            await db.updateHabit(habitId, { totalDays: newLen });
+                        } catch { }
+                    }
                     set((state) => ({
-                        habits: state.habits.map(h => h.id === habitId ? { ...h, totalDays: newLen, progress: newProgress } : h)
+                        habits: state.habits.map(h => h.id === habitId
+                            ? { ...h, totalDays: isOpenEnded(h.totalDays) ? h.totalDays : newLen, progress: newProgress }
+                            : h)
                     }));
                 }
 
@@ -613,6 +620,15 @@ export const useAppStore = create<AppState>((set) => {
                 try { db.toggleSkipDay(habitId, dayIndex); } catch { }
                 return { skipsByHabit };
             });
+        },
+
+        setHabitPillar: async (id, pillar) => {
+            try {
+                await db.setHabitPillar(id, pillar);
+                set((state) => ({ habits: state.habits.map(h => h.id === id ? { ...h, pillar } : h) }));
+            } catch (error) {
+                console.error('Erreur lors du classement de l’habitude:', error);
+            }
         },
 
         updateHabit: async (id, updates) => {

@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { windowLength } from "../_shared/habitWindow.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -199,7 +200,8 @@ function completionRateForRange(
   for (let d = startIdx; d <= endIdx; d++) {
     totalSlots += habitIds.length;
     const daySet = progressByDay.get(d);
-    if (daySet) completed += daySet.size;
+    // Ne compter que les signaux demandés, pas tout ce qui a été fait ce jour-là.
+    if (daySet) completed += habitIds.filter((id) => daySet.has(id)).length;
   }
   return totalSlots > 0 ? Math.round((completed / totalSlots) * 1000) / 10 : 0;
 }
@@ -471,13 +473,15 @@ async function handleGetHabits(
       .eq("habit_id", habit.id)
       .order("day_index");
 
-    const progress = new Array(habit.total_days).fill(false);
+    const todayIdx = todayDayIndex();
+    const progress = new Array(windowLength(Number(habit.total_days), todayIdx)).fill(false);
     progressData?.forEach((item) => {
       progress[item.day_index] = item.completed;
     });
 
+    // Série en remontant depuis aujourd'hui (ou hier tant qu'aujourd'hui n'est pas coché).
     let currentStreak = 0;
-    for (let i = progress.length - 1; i >= 0; i--) {
+    for (let i = progress[todayIdx] ? todayIdx : todayIdx - 1; i >= 0; i--) {
       if (progress[i]) currentStreak++;
       else break;
     }
@@ -556,20 +560,22 @@ async function handleGetToday(
 ): Promise<Response> {
   const { data: habits, error: habitsError } = await adminClient
     .from("habits")
-    .select("id, name, type, total_days")
+    .select("id, name, type, total_days, created_at")
     .eq("user_id", userId);
 
   if (habitsError) throw habitsError;
 
   const todayHabits = [];
 
+  const todayIdx = todayDayIndex();
   for (const habit of habits || []) {
-    const lastDayIndex = habit.total_days - 1;
+    const startIdx = Math.max(0, dateToDayIndex(new Date(String(habit.created_at))));
+    if (todayIdx < startIdx || todayIdx >= windowLength(Number(habit.total_days), todayIdx)) continue;
     const { data: progressData } = await adminClient
       .from("habit_progress")
       .select("completed")
       .eq("habit_id", habit.id)
-      .eq("day_index", lastDayIndex)
+      .eq("day_index", todayIdx)
       .single();
 
     todayHabits.push({

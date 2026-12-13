@@ -129,7 +129,7 @@ const IdentityBoardCard: React.FC<IdentityBoardCardProps> = ({
                 <div className="flex items-center justify-between text-xs text-slate-600 mb-1">
                     <span className="flex items-center gap-1">
                         <Sparkles className="w-3.5 h-3.5" />
-                        Intégration
+                        Régularité (30 j)
                     </span>
                     <span className="font-semibold">{score}%</span>
                 </div>

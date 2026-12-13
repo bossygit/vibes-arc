@@ -2,6 +2,7 @@
  * GET/POST /api/push/cron — auto-contenu (zéro import runtime local hors npm).
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { windowLength } from '../_habitWindow';
 import webpush from 'web-push';
 
 function getEnv(): { url: string; key: string } {
@@ -102,7 +103,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const created = new Date(h.created_at);
         const createdUTC = new Date(Date.UTC(created.getUTCFullYear(), created.getUTCMonth(), created.getUTCDate()));
         const startIdx = Math.max(0, Math.floor((createdUTC.getTime() - baseUTC.getTime()) / (1000 * 60 * 60 * 24)));
-        return dayIndex >= startIdx && dayIndex >= 0 && dayIndex < Number(h.total_days || 0);
+        return dayIndex >= startIdx && dayIndex >= 0 && dayIndex < windowLength(Number(h.total_days || 0), dayIndex);
       });
       if (activeHabits.length === 0) continue;
 

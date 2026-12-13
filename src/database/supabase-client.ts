@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { Identity, Habit, Reward, Challenge, UserPrefs, SkipsByHabit, MilestoneAchievement } from '@/types';
 import { todayLocalISO } from '@/utils/dateUtils';
+import { windowLength } from '@/utils/habitWindow';
+import { getCurrentDayIndex } from '@/utils/habitUtils';
 
 // Types pour Supabase
 interface SupabaseIdentity {
@@ -316,7 +318,7 @@ class SupabaseDatabaseClient {
                 .eq('habit_id', habit.id)
                 .order('day_index');
 
-            const progress = new Array(habit.total_days).fill(false);
+            const progress = new Array(windowLength(habit.total_days, getCurrentDayIndex())).fill(false);
             progressData?.forEach(item => {
                 progress[item.day_index] = item.completed;
             });
@@ -330,6 +332,7 @@ class SupabaseDatabaseClient {
                 progress,
                 createdAt: habit.created_at,
                 milestoneKey: habit.milestone_key ?? undefined,
+                pillar: habit.pillar ?? undefined,
                 startDayIndex: (() => {
                     try {
                         const base = new Date(2025, 9, 1);
@@ -345,6 +348,19 @@ class SupabaseDatabaseClient {
         }
 
         return result;
+    }
+
+    /** Séparé de updateHabit, qui réécrit aussi `milestone_key`. */
+    async setHabitPillar(id: number, pillar: Habit['pillar']): Promise<boolean> {
+        const user = await this.getCurrentUser();
+        if (!user) throw new Error('Utilisateur non authentifié');
+        const { error } = await this.supabase
+            .from('habits')
+            .update({ pillar: pillar ?? null, updated_at: new Date().toISOString() })
+            .eq('id', id)
+            .eq('user_id', user.id);
+        if (error) throw error;
+        return true;
     }
 
     async updateHabit(id: number, updates: Partial<Habit>): Promise<boolean> {

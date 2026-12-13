@@ -17,6 +17,7 @@
     "test:coherence": "node scripts/test-coherence.mjs",
     "test:inner-world": "node scripts/test-inner-world.mjs",
     "test:evidence": "node scripts/test-evidence.mjs",
+    "test:identity": "node scripts/test-identity.mjs",
     "verify:foods": "node scripts/verify-food-db.mjs"
   },
   "dependencies": {

@@ -133,13 +133,13 @@ const AddHabitView: React.FC = () => {
                     <input
                         type="number"
                         value={newHabit.totalDays}
-                        onChange={(e) => setNewHabit({ ...newHabit, totalDays: Math.min(500, Math.max(1, parseInt(e.target.value) || 1)) })}
+                        onChange={(e) => setNewHabit({ ...newHabit, totalDays: Math.min(calendarTotalDays, Math.max(1, parseInt(e.target.value) || 1)) })}
                         className="input-field"
                         min="1"
-                        max="500"
+                        max={calendarTotalDays}
                     />
                     <p className="text-xs text-slate-500 mt-2">
-                        Choisis 21, 30, 66, 90… ou 365 pour observer le momentum qui se construit. Les durées courtes se comptent à partir d'aujourd'hui — par défaut, la fenêtre va jusqu'au 31 déc 2026.
+                        Choisis 21, 30, 66, 90… ou 365 pour observer le momentum qui se construit. Les durées courtes se comptent à partir d'aujourd'hui — par défaut, le signal n'a pas de date de fin.
                     </p>
                 </div>
 

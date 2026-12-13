@@ -16,7 +16,11 @@ export interface Identity {
     behavioralSignals?: string[];
 }
 
+export type HabitPillar = 'action' | 'organisation' | 'pensee';
+
 export interface Habit {
+    /** Par quoi l'habitude construit l'identité */
+    pillar?: HabitPillar;
     id: number;
     name: string;
     type: 'start' | 'stop';
