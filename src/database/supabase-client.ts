@@ -207,7 +207,8 @@ class SupabaseDatabaseClient {
         type: 'start' | 'stop',
         totalDays: number,
         linkedIdentities: number[],
-        milestoneKey?: string
+        milestoneKey?: string,
+        pillar?: Habit['pillar']
     ): Promise<Habit> {
         const user = await this.getCurrentUser();
         if (!user) throw new Error('Utilisateur non authentifié');
@@ -233,6 +234,7 @@ class SupabaseDatabaseClient {
                 total_days: effectiveTotalDays,
                 user_id: user.id,
                 milestone_key: milestoneKey ?? null,
+                pillar: pillar ?? null,
             })
             .select()
             .single();
@@ -275,6 +277,7 @@ class SupabaseDatabaseClient {
             progress: new Array(effectiveTotalDays).fill(false),
             createdAt: habitData.created_at,
             milestoneKey: habitData.milestone_key ?? undefined,
+            pillar: habitData.pillar ?? undefined,
             startDayIndex: (() => {
                 try {
                     const base = new Date(2025, 9, 1);

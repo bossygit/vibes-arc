@@ -508,7 +508,8 @@ export const useAppStore = create<AppState>((set) => {
                     habitData.type,
                     habitData.totalDays,
                     habitData.linkedIdentities,
-                    milestoneKey
+                    milestoneKey,
+                    habitData.pillar
                 );
                 set((state) => ({
                     habits: [...state.habits, { ...newHabit, milestoneKey }],
