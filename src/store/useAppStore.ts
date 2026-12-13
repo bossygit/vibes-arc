@@ -77,7 +77,7 @@ interface AppState {
     deleteIdentity: (id: number) => void;
     addHabit: (habit: Omit<Habit, 'id' | 'createdAt' | 'progress'>) => Promise<Habit>;
     deleteHabit: (id: number) => void;
-    toggleHabitDay: (habitId: number, dayIndex: number) => void;
+    toggleHabitDay: (habitId: number, dayIndex: number) => Promise<void>;
     updateHabit: (id: number, updates: Partial<Habit>) => void;
     setHabitPillar: (id: number, pillar: Habit['pillar']) => Promise<void>;
     linkHabitToIdentity: (habitId: number, identityId: number) => Promise<void>;
