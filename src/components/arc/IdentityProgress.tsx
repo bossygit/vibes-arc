@@ -9,6 +9,7 @@ import { getDateForDay, formatDate } from '@/utils/dateUtils';
 import { getCurrentDayIndex } from '@/utils/habitUtils';
 import { getIdentityColorStyle } from '@/utils/identityColors';
 import { PERIOD_DAYS, progressOf, stageOf } from '@/utils/identityProgress';
+import IdentityPillars from './IdentityPillars';
 
 /** Une seule teinte, du clair au foncé : 0 à 7 jours dans la semaine. */
 const RAMP = ['#eef0f2', '#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#184f95', '#0d366b'];
@@ -110,6 +111,12 @@ const IdentityProgress: React.FC = () => {
                             <div className="col-span-3 lg:col-span-1">
                                 <Weeks name={identity.name} weeks={weeks} />
                             </div>
+                            <details className="col-span-3 lg:col-span-4">
+                                <summary className="cursor-pointer text-sm text-indigo-700">
+                                    Action, organisation et pensée · {PILLARS.filter((p) => linkedTo(identity.id).some((h) => h.pillar === p.key)).length}/3
+                                </summary>
+                                <div className="mt-3 max-w-xl"><IdentityPillars identity={identity} /></div>
+                            </details>
                         </li>
                     ))}
                 </ul>

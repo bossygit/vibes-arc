@@ -47,7 +47,16 @@ try {
     assert.equal(progressOf([], today).current, 0);
     assert.deepEqual([0, 7, 8, 14, 15, 22, 23, 30].map(stageOf),
         ['Graine', 'Graine', 'Pousse', 'Pousse', 'S’installe', 'S’installe', 'Ancrée', 'Ancrée']);
-    console.log('✅ fenêtre des signaux et progression d’identité');
+    const { planEntry } = await load('src/utils/identityEntry.ts');
+    const habit = (id, name, pillar, linked = []) => ({ id, name, pillar, linkedIdentities: linked });
+    const list = [habit(1, 'Marcher ', 'action', [7]), habit(2, 'Méditation', 'pensee', []), habit(3, 'Lire', undefined, [7])];
+    assert.deepEqual(planEntry(list, '   ', 7, 'action'), { kind: 'empty' });
+    assert.deepEqual(planEntry(list, ' Ranger  le bureau ', 7, 'organisation'), { kind: 'create', name: 'Ranger le bureau' });
+    assert.deepEqual(planEntry(list, 'marcher', 7, 'action'), { kind: 'already', name: 'Marcher' });
+    assert.deepEqual(planEntry(list, 'marcher', 8, 'action'), { kind: 'link', habitId: 1, needsLink: true, needsPillar: false });
+    assert.deepEqual(planEntry(list, 'lire', 7, 'action'), { kind: 'link', habitId: 3, needsLink: false, needsPillar: true });
+    assert.deepEqual(planEntry(list, 'MÉDITATION', 7, 'action'), { kind: 'conflict', name: 'Méditation', pillar: 'pensee' });
+    console.log('✅ fenêtre des signaux, progression et saisie par identité');
 } finally {
     rmSync(out, { recursive: true, force: true });
 }

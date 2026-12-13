@@ -10,6 +10,7 @@ import { Desire, Habit, Identity } from '@/types';
 import { calculateIdentityScore } from '@/utils/habitUtils';
 import { getIdentityColorStyle } from '@/utils/identityColors';
 import StageHub from './StageHub';
+import IdentityPillars from './IdentityPillars';
 
 const Missing: React.FC<{ children: React.ReactNode; onFix: () => void; fixLabel: string }> = ({ children, onFix, fixLabel }) => (
     <div className="flex items-start gap-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
@@ -22,7 +23,6 @@ const Missing: React.FC<{ children: React.ReactNode; onFix: () => void; fixLabel
 const IdentityCoreCard: React.FC<{ identity: Identity; habits: Habit[]; desires: Desire[] }> = ({ identity, habits, desires }) => {
     const setView = useAppStore((s) => s.setView);
     const c = getIdentityColorStyle(identity.color);
-    const signals = habits.filter((h) => h.linkedIdentities.includes(identity.id));
     const serves = desires.filter((d) => d.status !== 'closed' && d.linkedIdentityIds.includes(identity.id));
     const beliefs = identity.coreBeliefs ?? [];
     const behaviors = identity.behavioralSignals ?? [];
@@ -59,17 +59,7 @@ const IdentityCoreCard: React.FC<{ identity: Identity; habits: Habit[]; desires:
 
                 <div>
                     <p className="text-[11px] font-bold uppercase tracking-wider text-sky-700">Ce qu’elle fait — signaux quotidiens</p>
-                    {signals.length === 0 ? (
-                        <div className="mt-1"><Missing onFix={() => setView('addHabit')} fixLabel="Créer">Aucun signal : cette identité ne peut encore rien prouver.</Missing></div>
-                    ) : (
-                        <div className="flex flex-wrap gap-1.5 mt-1">
-                            {signals.map((h) => (
-                                <span key={h.id} className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                                    {h.type === 'stop' ? '⛔ ' : ''}{h.name}
-                                </span>
-                            ))}
-                        </div>
-                    )}
+                    <div className="mt-2"><IdentityPillars identity={identity} /></div>
                     {behaviors.length > 0 && (
                         <p className="text-xs text-slate-500 mt-2">
                             Comportements observables : {behaviors.slice(0, 4).join(' · ')}{behaviors.length > 4 ? '…' : ''}
