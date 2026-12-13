@@ -2,11 +2,11 @@
  * « Est-ce que je deviens cette personne ? » — en un écran : jours incarnés sur 30,
  * tendance, 12 semaines par identité, et les trois familles par lesquelles on construit.
  */
-import React from 'react';
+import React, { useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { HabitPillar, Habit } from '@/types';
 import { getDateForDay, formatDate } from '@/utils/dateUtils';
-import { getCurrentDayIndex } from '@/utils/habitUtils';
+import { getCurrentDayIndex, isHabitActiveOnDay } from '@/utils/habitUtils';
 import { getIdentityColorStyle } from '@/utils/identityColors';
 import { PERIOD_DAYS, progressOf, stageOf } from '@/utils/identityProgress';
 import IdentityPillars from './IdentityPillars';
@@ -46,13 +46,77 @@ const Weeks: React.FC<{ name: string; weeks: ReturnType<typeof progressOf>['week
     </ol>
 );
 
+/** Cases à cocher du jour : action, puis organisation, puis pensée. */
+const TodayChecks: React.FC<{
+    identityName: string;
+    habits: Habit[];
+    todayIdx: number;
+    pending: number[];
+    failed: number | null;
+    onToggle: (habitId: number) => void;
+}> = ({ identityName, habits, todayIdx, pending, failed, onToggle }) => {
+    const rank = (h: Habit) => {
+        const i = PILLARS.findIndex((p) => p.key === h.pillar);
+        return i < 0 ? PILLARS.length : i;
+    };
+    const today = habits.filter((h) => isHabitActiveOnDay(h, todayIdx)).sort((a, b) => rank(a) - rank(b));
+    if (today.length === 0) return null;
+    const done = today.filter((h) => !!h.progress[todayIdx]).length;
+
+    return (
+        <fieldset className="col-span-3 lg:col-span-4 min-w-0">
+            <legend className="text-xs font-semibold text-slate-600 mb-1">
+                Fait aujourd’hui · {done}/{today.length}<span className="sr-only"> ({identityName})</span>
+            </legend>
+            <div className="flex flex-wrap gap-1.5">
+                {today.map((h) => {
+                    const checked = !!h.progress[todayIdx];
+                    return (
+                        <label
+                            key={h.id}
+                            className={`flex items-center gap-2 text-sm px-3 py-1.5 rounded-lg border cursor-pointer ${checked ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-white border-slate-200 text-slate-700'} ${pending.includes(h.id) ? 'opacity-50' : ''}`}
+                        >
+                            <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={pending.includes(h.id)}
+                                onChange={() => onToggle(h.id)}
+                                className="w-4 h-4 accent-emerald-600"
+                            />
+                            {h.type === 'stop' ? '⛔ ' : ''}{h.name}
+                        </label>
+                    );
+                })}
+            </div>
+            {failed !== null && today.some((h) => h.id === failed) && (
+                <p role="status" className="text-xs text-amber-800 mt-1">Enregistrement impossible. Réessaie.</p>
+            )}
+        </fieldset>
+    );
+};
+
 const IdentityProgress: React.FC = () => {
     const habits = useAppStore((s) => s.habits);
     const identities = useAppStore((s) => s.identities);
     const setView = useAppStore((s) => s.setView);
     const setHabitPillar = useAppStore((s) => s.setHabitPillar);
 
+    const toggleHabitDay = useAppStore((s) => s.toggleHabitDay);
+    // Partagé entre les lignes : une même habitude peut servir plusieurs identités.
+    const [pending, setPending] = useState<number[]>([]);
+    const [failed, setFailed] = useState<number | null>(null);
+
     const todayIdx = getCurrentDayIndex();
+    const toggleToday = async (habitId: number) => {
+        const isChecked = () => !!useAppStore.getState().habits.find((h) => h.id === habitId)?.progress[todayIdx];
+        const before = isChecked();
+        setPending((p) => [...p, habitId]);
+        setFailed(null);
+        await toggleHabitDay(habitId, todayIdx);
+        // toggleHabitDay journalise ses erreurs sans les relancer : vérifier le résultat.
+        if (isChecked() === before) setFailed(habitId);
+        setPending((p) => p.filter((id) => id !== habitId));
+    };
     const linkedTo = (id: number): Habit[] => habits.filter((h) => h.linkedIdentities.includes(id));
     const linked = habits.filter((h) => h.linkedIdentities.length > 0);
     const overall = progressOf(linked, todayIdx);
@@ -111,6 +175,14 @@ const IdentityProgress: React.FC = () => {
                             <div className="col-span-3 lg:col-span-1">
                                 <Weeks name={identity.name} weeks={weeks} />
                             </div>
+                            <TodayChecks
+                                identityName={identity.name}
+                                habits={linkedTo(identity.id)}
+                                todayIdx={todayIdx}
+                                pending={pending}
+                                failed={failed}
+                                onToggle={toggleToday}
+                            />
                             <details className="col-span-3 lg:col-span-4">
                                 <summary className="cursor-pointer text-sm text-indigo-700">
                                     Action, organisation et pensée · {PILLARS.filter((p) => linkedTo(identity.id).some((h) => h.pillar === p.key)).length}/3
