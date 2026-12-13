@@ -35,7 +35,7 @@ const IdentityCoreCard: React.FC<{ identity: Identity; habits: Habit[]; desires:
                     <span className={`w-3 h-3 rounded-full ${c.dot} flex-shrink-0`} aria-hidden />
                     <h3 className="font-bold text-slate-800 truncate">{identity.name}</h3>
                 </div>
-                <span className="text-xs text-slate-500 flex-shrink-0">Intégration {score} %</span>
+                <span className="text-xs text-slate-500 flex-shrink-0">Régularité 30 j : {score} %</span>
             </div>
             <div className="h-1.5 rounded-full bg-slate-100 mt-2 overflow-hidden">
                 <div className={`h-full bg-gradient-to-r ${c.progress}`} style={{ width: `${score}%` }} />

@@ -2,7 +2,8 @@ import { format, addDays, startOfMonth, endOfMonth, eachDayOfInterval, differenc
 import { fr } from 'date-fns/locale';
 
 export const startDate = new Date(2025, 9, 1); // October 1, 2025
-export const endDate = new Date(2026, 11, 31); // December 31, 2026
+// Le calendrier avance avec le temps : il couvre toujours jusqu'à la fin de l'année suivante.
+export const endDate = new Date(new Date().getFullYear() + 1, 11, 31);
 export const totalDays = differenceInCalendarDays(endDate, startDate) + 1;
 
 export const getDateForDay = (dayIndex: number): Date => {

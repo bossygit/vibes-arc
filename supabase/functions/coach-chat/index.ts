@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { windowLength } from "../_shared/habitWindow.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -476,7 +477,8 @@ async function buildUserContext(
       .eq("habit_id", habit.id)
       .order("day_index");
 
-    const progress: boolean[] = new Array(habit.total_days).fill(false);
+    const todayIdx = Math.floor((Date.now() - Date.UTC(2025, 9, 1)) / 86_400_000);
+    const progress: boolean[] = new Array(windowLength(Number(habit.total_days), todayIdx)).fill(false);
     progressData?.forEach((item: { day_index: number; completed: boolean }) => {
       if (item.day_index >= 0 && item.day_index < progress.length) {
         progress[item.day_index] = item.completed;
@@ -484,7 +486,7 @@ async function buildUserContext(
     });
 
     let currentStreak = 0;
-    for (let i = progress.length - 1; i >= 0; i--) {
+    for (let i = progress[todayIdx] ? todayIdx : todayIdx - 1; i >= 0; i--) {
       if (progress[i]) currentStreak++;
       else break;
     }
@@ -494,8 +496,7 @@ async function buildUserContext(
       ? Math.round((completed / habit.total_days) * 1000) / 10
       : 0;
 
-    const lastDay = progress.length - 1;
-    const doneToday = lastDay >= 0 ? progress[lastDay] : false;
+    const doneToday = progress[todayIdx] ?? false;
 
     habitSummaries.push({
       id: habit.id,

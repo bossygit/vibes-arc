@@ -10,8 +10,6 @@ interface IdentityCardProps {
 
 const IdentityCard: React.FC<IdentityCardProps> = ({ identity, score, habits = [] }) => {
     const linkedHabits = habits.filter(h => h.linkedIdentities.includes(identity.id));
-    const totalCompletedDays = linkedHabits.reduce((sum, h) => sum + h.progress.filter(Boolean).length, 0);
-    const totalDays = linkedHabits.reduce((sum, h) => sum + h.totalDays, 0);
     const colors = getIdentityColorStyle(identity.color);
 
     return (
@@ -39,9 +37,7 @@ const IdentityCard: React.FC<IdentityCardProps> = ({ identity, score, habits = [
 
             <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>{linkedHabits.length} signal{linkedHabits.length > 1 ? 's' : ''}</span>
-                {totalDays > 0 && (
-                    <span>{totalCompletedDays}/{totalDays} signaux émis</span>
-                )}
+                <span>des 30 derniers jours avec une preuve</span>
             </div>
         </div>
     );

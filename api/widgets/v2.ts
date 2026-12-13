@@ -6,6 +6,7 @@
  * Pattern identique à api/health.ts et api/widgets/check.ts.
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { windowLength } from '../_habitWindow';
 
 // ─── Day index + Never Break the Chain (inlined) ─────────────────────────────
 
@@ -48,7 +49,7 @@ function habitEligibleOnSummaryDay(habit: HabitForChain, dayIdx: number): boolea
   }
   if (dayIdx < habitStartIdx) return false;
   const td = habit.total_days;
-  if (td != null && Number.isFinite(Number(td)) && dayIdx >= Number(td)) return false;
+  if (td != null && Number.isFinite(Number(td)) && dayIdx >= windowLength(Number(td), dayIdx)) return false;
   return true;
 }
 

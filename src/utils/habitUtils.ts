@@ -1,5 +1,6 @@
 import { Habit, HabitStats, Streak } from '@/types';
 import { getDateForDay, formatDate, startDate } from './dateUtils';
+import { PERIOD_DAYS, proofDays } from './identityProgress';
 
 export const getHabitStartDayIndex = (habit: Habit): number => {
     if (typeof habit.startDayIndex === 'number' && Number.isFinite(habit.startDayIndex)) {
@@ -177,7 +178,15 @@ export const calculateHabitStats = (habit: Habit, skippedDays: number[] = []): H
     return { completed, percentage, currentStreak, longestStreak, streaks, totalDays: habit.totalDays };
 };
 
+/** Score affiché partout : part des 30 derniers jours avec au moins une preuve. */
 export const calculateIdentityScore = (identityId: number, habits: Habit[]): number => {
+    const linked = habits.filter(h => h.linkedIdentities.includes(identityId));
+    const today = getCurrentDayIndex();
+    return Math.round((proofDays(linked, today - PERIOD_DAYS + 1, today) / PERIOD_DAYS) * 100);
+};
+
+/** Cumul depuis le début — réservé aux jalons, qui ne doivent pas se reverrouiller. */
+export const calculateIdentityCumulativeScore = (identityId: number, habits: Habit[]): number => {
     const linkedHabits = habits.filter(h =>
         h.linkedIdentities.includes(identityId)
     );

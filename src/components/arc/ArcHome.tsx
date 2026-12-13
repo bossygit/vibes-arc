@@ -19,6 +19,7 @@ import { MomentumBreakGate } from '@/components/MomentumBreakDialog';
 import VisionCompass from './VisionCompass';
 import { StageNumber } from './StageHub';
 import { ArcStatus, useArcStatus } from './useArcStatus';
+import IdentityProgress from './IdentityProgress';
 
 const VERDICT_STYLE = {
     favorable: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -73,7 +74,7 @@ const StageCard: React.FC<{ stage: ArcStage; status: ArcStatus; isNext: boolean;
                 {identity.gaps.length > 0 ? (
                     <Line ok={false}>{identity.gaps.length} identité{identity.gaps.length > 1 ? 's' : ''} à compléter</Line>
                 ) : identity.top ? (
-                    <Line>La plus intégrée : {identity.top.identity.name} ({identity.top.score} %)</Line>
+                    <Line>La plus incarnée : {identity.top.identity.name} ({identity.top.score} % sur 30 j)</Line>
                 ) : null}
             </>
         );
@@ -264,6 +265,8 @@ const ArcHome: React.FC = () => {
                     <ArrowRight className="w-4 h-4" />
                 </button>
             </motion.section>
+
+            <IdentityProgress />
 
             <section aria-labelledby="le-cycle">
                 <div className="flex items-end justify-between gap-3 mb-3">

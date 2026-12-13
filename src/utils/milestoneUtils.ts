@@ -1,7 +1,7 @@
 import type { Habit, Identity, MilestoneAchievement, MilestoneDefinition, MilestoneProgress } from '@/types';
 import { resolveHabitKey } from '@/data/habitKeyAliases';
 import { MILESTONE_DEFINITIONS } from '@/data/milestoneDefinitions';
-import { calculateHabitStats, calculateIdentityScore, getHabitStartDayIndex, getCurrentDayIndex } from '@/utils/habitUtils';
+import { calculateHabitStats, calculateIdentityCumulativeScore, getHabitStartDayIndex, getCurrentDayIndex } from '@/utils/habitUtils';
 import { getDateForDay } from '@/utils/dateUtils';
 import { startOfWeek, getWeek } from 'date-fns';
 
@@ -111,7 +111,7 @@ export function evaluateIdentityScore(
 ): { current: number; target: number; achieved: boolean; identityName?: string } {
     const identity = findIdentityByNameMatch(identities, patterns);
     if (!identity) return { current: 0, target: threshold, achieved: false };
-    const score = calculateIdentityScore(identity.id, habits);
+    const score = calculateIdentityCumulativeScore(identity.id, habits);
     return {
         current: score,
         target: threshold,
