@@ -76,6 +76,91 @@ function dayQualifiesForNeverBreak(
   return dayQualifiesForChain(done, eligible);
 }
 
+// ─── Objectif du jour (widget « Série ») ─────────────────────────────────────
+
+/** Part des habitudes actives à cocher pour que la journée soit gagnée. */
+const DAILY_GOAL_RATIO = 0.57;
+
+/** Nombre d'habitudes à cocher pour atteindre l'objectif (14 actives → 8). */
+function goalCountFor(total: number): number {
+  return total > 0 ? Math.ceil(total * DAILY_GOAL_RATIO - 1e-9) : 0;
+}
+
+interface HabitForDaily extends HabitForChain {
+  name: string;
+  type: string;
+}
+
+/**
+ * Données du widget « Série » : objectif du jour, série, semaine et liste des
+ * habitudes. La série compte les jours où l'objectif est atteint ; tant que la
+ * journée n'est pas finie, un objectif pas encore atteint ne la remet pas à zéro.
+ * Elle est bornée par l'historique chargé (60 jours).
+ */
+function computeDaily(
+  habits: HabitForDaily[],
+  progressRows: { habit_id: number; day_index: number }[],
+  todayIdx: number,
+  weekStart: number,
+  histStart: number,
+) {
+  const doneByDay = new Map<number, Set<number>>();
+  for (const r of progressRows) {
+    if (!doneByDay.has(r.day_index)) doneByDay.set(r.day_index, new Set());
+    doneByDay.get(r.day_index)!.add(r.habit_id);
+  }
+  const dayStats = (idx: number) => {
+    const eligible = habits.filter((h) => habitEligibleOnSummaryDay(h, idx));
+    const done = eligible.filter((h) => doneByDay.get(idx)?.has(h.id)).length;
+    const goal = goalCountFor(eligible.length);
+    return { eligible, done, total: eligible.length, goal, reached: goal > 0 && done >= goal };
+  };
+
+  const today = dayStats(todayIdx);
+
+  let streak = today.reached ? 1 : 0;
+  for (let i = todayIdx - 1; i >= histStart && dayStats(i).reached; i--) streak++;
+
+  const week = Array.from({ length: 7 }, (_, k) => {
+    const idx = weekStart + k;
+    const s = idx <= todayIdx ? dayStats(idx) : null;
+    return {
+      date: dateToISO(dayIndexToDate(idx)),
+      done: s?.done ?? 0,
+      goal: s?.goal ?? 0,
+      reached: s?.reached ?? false,
+      isToday: idx === todayIdx,
+      isFuture: idx > todayIdx,
+    };
+  });
+
+  // Les plus faciles d'abord : celles cochées le plus souvent sur l'historique chargé.
+  const frequency = new Map<number, number>();
+  for (const r of progressRows) frequency.set(r.habit_id, (frequency.get(r.habit_id) ?? 0) + 1);
+  const list = today.eligible
+    .map((h) => ({
+      habitId: h.id,
+      name: h.name.trim(),
+      type: h.type,
+      done: doneByDay.get(todayIdx)?.has(h.id) ?? false,
+    }))
+    .sort((a, b) =>
+      Number(a.done) - Number(b.done) ||
+      (frequency.get(b.habitId) ?? 0) - (frequency.get(a.habitId) ?? 0) ||
+      a.habitId - b.habitId);
+
+  return {
+    goalRate: DAILY_GOAL_RATIO,
+    done: today.done,
+    total: today.total,
+    goal: today.goal,
+    reached: today.reached,
+    streak,
+    week,
+    habits: list,
+  };
+}
+
 // ─── Supabase REST helpers ──────────────────────────────────────────────────
 
 function sbHeaders() {
@@ -260,6 +345,7 @@ function emptySummary(todayISO: string) {
       message: 'Tant que ce n’est pas lié, ton cerveau choisit la facilité ailleurs. Branche l’app pour verrouiller l’intention.',
     },
     chain: { length: 0, status: 'broken', pressure: false, calendar: [] },
+    daily: null,
     trigger: {
       title: 'Lier, sinon ça s’érode',
       message: 'Sans lien, pas de miroir : facile d’oublier le coût d’inaction. Ouvre Vibes Arc et connecte l’appareil.',
@@ -438,8 +524,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const trigger = makeTrigger(chainLen, todayDone, todayTotal, todayChainQualifies);
     const reward = makeReward(chainLen, overallCurrent, overallLongest);
 
+    // 10) Objectif du jour (widget « Série »)
+    const daily = computeDaily(
+      habits.map((h, i) => ({ ...habitsForChain[i], name: h.name as string, type: h.type as string })),
+      progressForNeverBreak,
+      todayIdx,
+      wStart,
+      histStart,
+    );
+
     return res.status(200).json({
       today: todayISO,
+      daily,
       streaks: { longest: overallLongest, current: overallCurrent, byHabit },
       todayRemaining: { count: remainingHabits.length, habits: remainingHabits },
       monthlyScore: {
