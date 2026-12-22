@@ -168,7 +168,7 @@ const NotificationSettings: React.FC = () => {
         try {
             new Notification('Vibes Arc — test', {
                 body: 'Les notifications fonctionnent ! Rappels toutes les heures de 6h00 a 22h00.',
-                icon: '/favicon.ico',
+                icon: '/icon-192.png',
             });
             setBrowserTestMsg('Notification envoyee ! Si tu ne la vois pas, verifie les reglages de ton systeme (Ne pas deranger, etc.).');
             // Activer automatiquement si pas deja fait
