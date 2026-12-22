@@ -279,8 +279,8 @@ async function sendNotification(title: string, body: string, slotId?: string) {
             if (reg) {
                 await reg.showNotification(title, {
                     body,
-                    icon: '/vite.svg',
-                    badge: '/vite.svg',
+                    icon: '/icon-192.png',
+                    badge: '/badge-96.png',
                     tag,
                 } as NotificationOptions);
                 return;

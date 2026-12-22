@@ -1,4 +1,4 @@
-/* Web Push Service Worker for Vibes Arc — v2026.03.22 */
+/* Web Push Service Worker for Vibes Arc — v2026.12.22 */
 
 // ─── Activation immediate du SW ─────────────────────────────────────────────
 self.addEventListener('install', () => {
@@ -25,8 +25,8 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'Vibes Arc';
   const options = {
     body: data.body || '',
-    icon: data.icon || '/favicon.ico',
-    badge: data.badge || '/favicon.ico',
+    icon: data.icon || '/icon-192.png',
+    badge: data.badge || '/badge-96.png',
     data: {
       url: data.url || '/',
     },
