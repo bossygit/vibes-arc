@@ -1,16 +1,23 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeft, TrendingUp, Target, Calendar, Trash2, Edit2 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { calculateHabitStats, getCurrentDayIndex } from '@/utils/habitUtils';
 import HabitCalendar from './HabitCalendar';
+import HabitQuickCheck from './HabitQuickCheck';
 import EditHabitModal from './EditHabitModal';
 import { motion } from 'framer-motion';
 import Celebration from './Celebration';
 
 const HabitDetailView: React.FC = () => {
-    const { habits, identities, selectedHabitId, setView, toggleHabitDay, deleteHabit, updateHabit, skipsByHabit, toggleSkipDay } = useAppStore();
+    const { habits, identities, selectedHabitId, setView, toggleHabitDay, deleteHabit, updateHabit, skipsByHabit } = useAppStore();
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [showCelebration, setShowCelebration] = useState(false);
+    const [showAllStreaks, setShowAllStreaks] = useState(false);
+
+    // On arrive souvent depuis le bas d'une liste : le bouton du jour doit être visible d'emblée.
+    useEffect(() => {
+        window.scrollTo({ top: 0 });
+    }, [selectedHabitId]);
 
     const habit = habits.find(h => h.id === selectedHabitId);
 
@@ -29,6 +36,8 @@ const HabitDetailView: React.FC = () => {
     }
 
     const stats = calculateHabitStats(habit, skipsByHabit[habit.id] || []);
+    const longestStreaks = [...stats.streaks].sort((a, b) => b.length - a.length);
+    const shownStreaks = showAllStreaks ? longestStreaks : longestStreaks.slice(0, 3);
     const linkedIdentityObjects = habit.linkedIdentities
         .map(id => identities.find(i => i.id === id))
         .filter(Boolean);
@@ -43,7 +52,7 @@ const HabitDetailView: React.FC = () => {
     };
 
     // Tendance hebdo (7 derniers jours vs 7 jours précédents)
-    const { last7Pct, prev7Pct, deltaPct } = useMemo(() => {
+    const { last7Pct, prev7Pct, deltaPct } = (() => {
         const todayIdx = getCurrentDayIndex();
         const end = Math.min(todayIdx, habit.progress.length - 1);
         const start = Math.max(0, end - 6);
@@ -70,7 +79,7 @@ const HabitDetailView: React.FC = () => {
         const prev7Pct = prev.count > 0 ? Math.round((prev.sum / prev.count) * 100) : 0;
         const deltaPct = last7Pct - prev7Pct;
         return { last7Pct, prev7Pct, deltaPct };
-    }, [habit.progress]);
+    })();
 
     const handleDelete = async () => {
         if (window.confirm(`Êtes-vous sûr de vouloir supprimer le signal "${habit.name}" ?`)) {
@@ -125,6 +134,21 @@ const HabitDetailView: React.FC = () => {
                         </span>
                     </div>
                 </div>
+                <HabitQuickCheck habit={habit} onToggleDay={handleToggleDayWithCelebration} />
+            </motion.div>
+
+            {/* Calendar */}
+            <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.05 }}
+                className="card"
+            >
+                <h2 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
+                    <Calendar className="w-5 h-5 text-indigo-600" />
+                    Calendrier d'émission
+                </h2>
+                <HabitCalendar key={habit.id} habit={habit} onToggleDay={handleToggleDayWithCelebration} />
             </motion.div>
 
             {/* Stats Cards */}
@@ -235,7 +259,7 @@ const HabitDetailView: React.FC = () => {
                         Historique du momentum ({stats.streaks.length})
                     </h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                        {stats.streaks.sort((a, b) => b.length - a.length).map((streak, idx) => (
+                        {shownStreaks.map((streak, idx) => (
                             <div
                                 key={idx}
                                 className="p-4 bg-slate-50 rounded-lg border border-slate-200"
@@ -249,34 +273,17 @@ const HabitDetailView: React.FC = () => {
                             </div>
                         ))}
                     </div>
+                    {longestStreaks.length > 3 && (
+                        <button
+                            onClick={() => setShowAllStreaks((v) => !v)}
+                            aria-expanded={showAllStreaks}
+                            className="mt-3 py-2 text-sm font-medium text-indigo-600 hover:underline"
+                        >
+                            {showAllStreaks ? 'Garder les 3 plus longues' : `Voir les ${longestStreaks.length} séries`}
+                        </button>
+                    )}
                 </motion.div>
             )}
-
-            {/* Calendar */}
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.7 }}
-                className="card"
-            >
-                <h2 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
-                    <Calendar className="w-5 h-5 text-indigo-600" />
-                    Calendrier d'émission
-                </h2>
-                <HabitCalendar habit={habit} onToggleDay={handleToggleDayWithCelebration} />
-                <div className="mt-3 flex items-center gap-2 text-sm text-slate-600">
-                    <span>Gérer les jours d'intégration:</span>
-                    <button
-                        onClick={() => {
-                            const todayIdx = getCurrentDayIndex();
-                            if (todayIdx >= 0 && todayIdx < habit.progress.length) toggleSkipDay(habit.id, todayIdx);
-                        }}
-                        className="px-3 py-1 rounded border border-slate-300 hover:border-indigo-400"
-                    >
-                        Marquer aujourd'hui comme intégration
-                    </button>
-                </div>
-            </motion.div>
 
             {/* Edit Modal */}
             <EditHabitModal

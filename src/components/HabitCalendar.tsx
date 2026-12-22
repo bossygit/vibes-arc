@@ -1,129 +1,102 @@
-import React, { useMemo } from 'react';
-import { Habit } from '@/types';
-import { endDate, formatDateFull, getDateForDay, isToday, isFuture, startDate, totalDays } from '@/utils/dateUtils';
-import { useAppStore } from '@/store/useAppStore';
-import { format } from 'date-fns';
+import React, { useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { addMonths, differenceInCalendarDays, format, getDaysInMonth, startOfMonth } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { getHabitStartDayIndex } from '@/utils/habitUtils';
+import { Habit } from '@/types';
+import { getDateForDay, isFuture, isToday, startDate } from '@/utils/dateUtils';
+import { useAppStore } from '@/store/useAppStore';
+import { getCurrentDayIndex, getHabitStartDayIndex } from '@/utils/habitUtils';
 
 interface HabitCalendarProps {
     habit: Habit;
     onToggleDay: (habitId: number, dayIndex: number) => void;
 }
 
+/** Un mois à la fois, ouvert sur le mois en cours (ou le dernier mois d'un signal terminé). */
 const HabitCalendar: React.FC<HabitCalendarProps> = ({ habit, onToggleDay }) => {
     const { skipsByHabit } = useAppStore();
     const skips = skipsByHabit[habit.id] || [];
     const habitStartIdx = getHabitStartDayIndex(habit);
-    const months = useMemo(() => {
-        const res: Array<{ name: string; startDay: number; days: number; emptyCells: number }> = [];
 
-        const start = new Date(startDate);
-        start.setHours(0, 0, 0, 0);
-        const end = new Date(endDate);
-        end.setHours(0, 0, 0, 0);
+    const firstMonth = startOfMonth(getDateForDay(habitStartIdx));
+    const lastDay = Math.max(habitStartIdx, Math.min(getCurrentDayIndex(), habit.progress.length - 1));
+    const lastMonth = startOfMonth(getDateForDay(lastDay));
 
-        let y = start.getFullYear();
-        let m = start.getMonth();
-        const endY = end.getFullYear();
-        const endM = end.getMonth();
+    const [month, setMonth] = useState(lastMonth);
+    const isFirst = month <= firstMonth;
+    const isLast = month >= lastMonth;
 
-        while (y < endY || (y === endY && m <= endM)) {
-            const monthStart = new Date(y, m, 1);
-            monthStart.setHours(0, 0, 0, 0);
-            const monthEnd = new Date(y, m + 1, 0);
-            monthEnd.setHours(0, 0, 0, 0);
-
-            const diffTime = monthStart.getTime() - start.getTime();
-            const startDay = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-
-            const days = monthEnd.getDate();
-            const firstDay = monthStart.getDay(); // 0=dimanche
-            const emptyCells = (firstDay + 6) % 7; // aligner lundi=0
-
-            res.push({
-                name: format(monthStart, 'MMMM yyyy', { locale: fr }),
-                startDay,
-                days,
-                emptyCells,
-            });
-
-            m += 1;
-            if (m > 11) {
-                m = 0;
-                y += 1;
-            }
-        }
-
-        return res;
-    }, []);
-
-    const handleDayClick = (dayIndex: number) => {
-        const date = getDateForDay(dayIndex);
-        // Only allow toggling if it's today or in the past
-        if (!isFuture(date)) {
-            onToggleDay(habit.id, dayIndex);
-        }
-    };
+    const startDay = differenceInCalendarDays(month, startDate);
+    const emptyCells = (month.getDay() + 6) % 7; // aligner lundi=0
 
     return (
-        <div className="mb-4">
-            <div className="text-xs font-medium text-slate-600 mb-3">
-                Du {formatDateFull(startDate)} au {formatDateFull(endDate)} • {totalDays} jours
+        <div className="max-w-md">
+            <div className="flex items-center justify-between mb-3">
+                <button
+                    onClick={() => setMonth((m) => addMonths(m, -1))}
+                    disabled={isFirst}
+                    aria-label="Mois précédent"
+                    className="w-11 h-11 -ml-2 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                >
+                    <ChevronLeft className="w-5 h-5" />
+                </button>
+                <div className="text-center" aria-live="polite">
+                    <p className="font-semibold text-slate-800 first-letter:uppercase">{format(month, 'MMMM yyyy', { locale: fr })}</p>
+                    {!isLast && (
+                        <button onClick={() => setMonth(lastMonth)} className="text-sm text-indigo-600 hover:underline">
+                            Revenir au dernier mois
+                        </button>
+                    )}
+                </div>
+                <button
+                    onClick={() => setMonth((m) => addMonths(m, 1))}
+                    disabled={isLast}
+                    aria-label="Mois suivant"
+                    className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                >
+                    <ChevronRight className="w-5 h-5" />
+                </button>
             </div>
 
-            {months.map((month, monthIndex) => (
-                <div key={monthIndex} className={monthIndex < months.length - 1 ? 'mb-6' : ''}>
-                    <div className="text-sm font-semibold text-slate-700 mb-2">{month.name}</div>
-                    <div className="habit-grid">
-                        {/* Days of week header */}
-                        {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((day, i) => (
-                            <div key={i} className="text-center text-xs font-medium text-slate-500 py-1">
-                                {day}
-                            </div>
-                        ))}
-
-                        {/* Empty cells before first day of month */}
-                        {[...Array(month.emptyCells)].map((_, i) => (
-                            <div key={`empty-${monthIndex}-${i}`} />
-                        ))}
-
-                        {/* Month days */}
-                        {[...Array(month.days)].map((_, i) => {
-                            const dayIndex = month.startDay + i;
-                            const checked = habit.progress[dayIndex];
-                            const date = getDateForDay(dayIndex);
-                            const isTodayDate = isToday(date);
-                            const isFutureDate = isFuture(date);
-                            const isSkipped = skips.includes(dayIndex);
-                            const outOfRange = dayIndex < habitStartIdx || dayIndex < 0 || dayIndex >= habit.progress.length;
-
-                            return (
-                                <button
-                                    key={i}
-                                    onClick={() => handleDayClick(dayIndex)}
-                                    disabled={isFutureDate || outOfRange}
-                                    className={`habit-day ${checked
-                                        ? 'habit-day-completed'
-                                        : isSkipped
-                                            ? 'bg-slate-200 text-slate-400 line-through'
-                                            : outOfRange
-                                                ? 'bg-slate-50 text-slate-300 cursor-not-allowed'
-                                                : isFutureDate
-                                                ? 'bg-slate-50 text-slate-400 cursor-not-allowed'
-                                                : 'habit-day-pending'
-                                        } ${isTodayDate ? 'ring-2 ring-indigo-300' : ''}`}
-                                    title={outOfRange ? 'Hors fenêtre du signal' : `${i + 1} ${month.name.toLowerCase()}`}
-                                >
-                                    {i + 1}
-                                </button>
-                            );
-                        })}
+            <div className="habit-grid">
+                {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((day, i) => (
+                    <div key={i} className="text-center text-xs font-medium text-slate-500 py-1">
+                        {day}
                     </div>
-                </div>
-            ))}
-            <div className="mt-3 text-xs text-slate-500">
-                Astuce: clic pour marquer le signal émis.
+                ))}
+
+                {Array.from({ length: emptyCells }, (_, i) => (
+                    <div key={`empty-${i}`} />
+                ))}
+
+                {Array.from({ length: getDaysInMonth(month) }, (_, i) => {
+                    const dayIndex = startDay + i;
+                    const checked = habit.progress[dayIndex];
+                    const date = getDateForDay(dayIndex);
+                    const isFutureDate = isFuture(date);
+                    const outOfRange = dayIndex < habitStartIdx || dayIndex < 0 || dayIndex >= habit.progress.length;
+
+                    return (
+                        <button
+                            key={dayIndex}
+                            onClick={() => onToggleDay(habit.id, dayIndex)}
+                            disabled={isFutureDate || outOfRange}
+                            aria-pressed={!!checked}
+                            aria-label={format(date, 'd MMMM yyyy', { locale: fr })}
+                            title={outOfRange ? 'Hors fenêtre du signal' : undefined}
+                            className={`habit-day ${checked
+                                ? 'habit-day-completed'
+                                : outOfRange || isFutureDate
+                                    ? 'bg-slate-50 text-slate-300 cursor-not-allowed'
+                                    : skips.includes(dayIndex)
+                                        ? 'bg-slate-200 text-slate-400 line-through'
+                                        : 'habit-day-pending'
+                                } ${isToday(date) ? 'ring-2 ring-indigo-300' : ''}`}
+                        >
+                            {i + 1}
+                        </button>
+                    );
+                })}
             </div>
         </div>
     );
