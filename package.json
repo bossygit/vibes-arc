@@ -19,6 +19,7 @@
     "test:evidence": "node scripts/test-evidence.mjs",
     "test:identity": "node scripts/test-identity.mjs",
     "test:daily-goal": "node scripts/test-daily-goal.mjs",
+    "test:symbols": "node scripts/test-symbols.mjs",
     "verify:foods": "node scripts/verify-food-db.mjs"
   },
   "dependencies": {

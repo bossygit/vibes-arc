@@ -6,7 +6,7 @@ Vibes Arc n'est pas une collection d'outils de développement personnel : c'est 
 
 | Étape | La question | Le cœur de l'étape (page d'étape) | Les outils rattachés |
 | --- | --- | --- | --- |
-| **1 · Vision** | Qui veux-je devenir ? | La **boussole** (« Je deviens… ») + les désirs actifs, leur futur soi et les identités qui doivent les recevoir | Tribunal de la Vie · Manifestation consciente · Vibes World |
+| **1 · Vision** | Qui veux-je devenir ? | La **boussole** (« Je deviens… ») + les désirs actifs, leur futur soi et les identités qui doivent les recevoir | Tribunal de la Vie · Symbole & émotion · Manifestation consciente · Vibes World |
 | **2 · Identité** | Quelles croyances et quels comportements définissent cette personne ? | Chaque identité : ses croyances, ses signaux quotidiens, la vision qu'elle sert — et ce qui lui manque | Identités · Bibliothèque · Créer un signal · Focus Wheel · Pivot · Abondance · Environnement |
 | **3 · Action** | Quelles preuves concrètes puis-je produire aujourd'hui ? | L'intention du matin, la preuve du soir, et les signaux du jour **rangés par identité** (cocher = verser une preuve) | Alignement du jour · Tableau des signaux · Segment Intending · Priming · Cohérence cardiaque · Focus 17/68 · Jardin karmique · Campagne d'appréciation · La Voie du Contrôle · Nutrition · Ancrages |
 | **4 · Évolution** | Que m'apprennent mes résultats sur moi-même ? | La semaine en chiffres, le verdict de chaque dossier, les leçons de Vibes AI, le **monde intérieur** — puis le retour à la vision | Fréquence · Journal · Inner Child · Monde intérieur · Vibes AI · Labo d'expériences · Coach Vibes |
@@ -59,6 +59,15 @@ Vibes Arc n'est pas une collection d'outils de développement personnel : c'est 
 - **Garde-fou anti-mesure fantôme** : un signal physiologiquement impossible est signalé « Signal instable » et la session n'est pas enregistrée
 
 📖 **Explication complète plus bas : section « Module Cohérence cardiaque — comment ça marche »**
+
+### 🗝️ Symbole & émotion (étape Vision)
+- **Un symbole simple par désir** : une lettre (proposée d'après le titre), une forme ou un dessin au doigt, avec l'intention précise et 1 à 3 émotions
+- **Séance d'association (4, 6 ou 8 min)** : l'émotion monte d'abord, le symbole apparaît à son sommet, puis on le revoit les yeux fermés (cloche aux changements) — inspiré de Joe Dispenza, méditation *Tuning In to New Potentials*
+- **Le symbole seul** : chaque séance finit par une coupure, puis le symbole sans aide, noté de 0 à 10. C'est cette note (auto-évaluée) qui mesure la force du lien ; « Ancré » = 7 de moyenne sur les 3 dernières notes, après 5 jours de pratique
+- **Rappel de 15 s** : le symbole seul, à tout moment, avant une méditation par exemple
+- Changer la **forme** crée un nouveau symbole (le suivi repart de zéro) ; changer la couleur, l'intention ou l'émotion le conserve
+- Sauvegarde locale + Supabase après la migration [`20261222_desire_symbols.sql`](supabase/migrations/20261222_desire_symbols.sql) ; sans elle, tout reste dans le navigateur
+- Code : `src/components/symbols/`, `src/utils/symbols/symbolModel.ts` (pur, testé par `npm run test:symbols`), `src/store/useSymbolStore.ts`
 
 ### 🌙 Monde intérieur — Image Streaming × rêves (étape Évolution)
 - Lit le **coffre Obsidian** : `Practice/Image Streaming` (séances, `sessions_index.json`, `symbols.json`) et `Notion/Au pays des merveilles` (un fichier par rêve, frontmatter `Date`, `Details`, `People in the Dream`…)
