@@ -61,7 +61,7 @@ export interface Streak {
 export type ViewType =
     | 'arc' | 'hubVision' | 'hubIdentity' | 'hubAction' | 'hubEvolution'
     | 'dashboard' | 'identities' | 'addHabit' | 'habitDetail' | 'rewards' | 'templates' | 'magicGratitude' | 'moneyMindset' | 'focusWheel' | 'priming' | 'environment' | 'manifestation' | 'coachChat' | 'accountSettings' | 'innerChild' | 'karmicGarden' | 'voieControle' | 'focusHold' | 'tribunal' | 'moodCheckin' | 'visualizations' | 'pivotCoach' | 'dailyAlignment' | 'lifeExperiments' | 'vibesInsights' | 'segmentIntending' | 'journal' | 'nutrition' | 'coherence'
-    | 'innerWorld';
+    | 'innerWorld' | 'desireSymbols';
 
 export interface AppState {
     identities: Identity[];

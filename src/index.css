@@ -94,3 +94,29 @@
 .animate-heartbeat {
     animation: heartbeat 1s ease-in-out infinite;
 }
+
+/* Module Symbole & émotion — le champ autour du symbole respire (10 s par cycle) */
+@keyframes symbol-field {
+    0%,
+    100% {
+        transform: scale(0.95) rotate(0deg);
+    }
+    50% {
+        transform: scale(1.04) rotate(5deg);
+    }
+}
+
+.symbol-field {
+    transform-origin: 100px 100px;
+    animation: symbol-field 10s ease-in-out infinite;
+}
+
+.symbol-field-outer {
+    animation-delay: -0.6s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .symbol-field {
+        animation: none;
+    }
+}

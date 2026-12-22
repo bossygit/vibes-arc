@@ -3,16 +3,22 @@
  * Cœur : la boussole + les désirs actifs, chacun relié à la personne qu'il suppose
  * (futur soi) et aux identités qui doivent le recevoir.
  */
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ArrowRight, Plus, Trophy } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { Desire, Identity } from '@/types';
+import { useSymbolStore } from '@/store/useSymbolStore';
+import { symbolForDesire } from '@/utils/symbols/symbolModel';
+import SymbolGlyph from '@/components/symbols/SymbolGlyph';
 import { getIdentityColorStyle } from '@/utils/identityColors';
 import StageHub from './StageHub';
 import VisionCompass from './VisionCompass';
 
 const DesireVisionCard: React.FC<{ desire: Desire; identities: Identity[] }> = ({ desire, identities }) => {
     const setView = useAppStore((s) => s.setView);
+    const symbol = useSymbolStore((s) => symbolForDesire(desire.id, s.symbols));
+    const setFocusDesire = useSymbolStore((s) => s.setFocusDesire);
+    const openSymbol = () => { setFocusDesire(desire.id); setView('desireSymbols'); };
     const linked = identities.filter((i) => desire.linkedIdentityIds.includes(i.id));
     const futureSelf = desire.motivation?.futureSelf?.trim();
     const atStake = desire.motivation?.whatAtStake?.trim();
@@ -20,7 +26,14 @@ const DesireVisionCard: React.FC<{ desire: Desire; identities: Identity[] }> = (
     return (
         <article className="bg-white rounded-2xl border border-slate-200 shadow-soft p-5 flex flex-col">
             <div className="flex items-start justify-between gap-3">
-                <h3 className="font-bold text-slate-800 leading-snug">{desire.title}</h3>
+                <div className="flex items-center gap-3 min-w-0">
+                    {symbol && (
+                        <button onClick={openSymbol} aria-label={`Ouvrir le symbole de « ${desire.title} »`} className="w-12 h-12 -m-1 flex-shrink-0 rounded-lg hover:bg-violet-50 transition">
+                            <SymbolGlyph glyph={symbol.glyph} color={symbol.color} field={false} className="w-full h-full" />
+                        </button>
+                    )}
+                    <h3 className="font-bold text-slate-800 leading-snug min-w-0">{desire.title}</h3>
+                </div>
                 <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0 ${desire.type === 'être' ? 'bg-violet-50 text-violet-700' : 'bg-indigo-50 text-indigo-700'}`}>
                     {desire.type === 'être' ? 'Être' : 'Avoir'}
                 </span>
@@ -64,10 +77,13 @@ const DesireVisionCard: React.FC<{ desire: Desire; identities: Identity[] }> = (
                 </div>
             </div>
 
-            <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-slate-100">
+            <div className="flex flex-wrap gap-x-4 gap-y-2 mt-4 pt-4 border-t border-slate-100">
                 <button onClick={() => setView('tribunal')} className="flex items-center gap-1.5 text-sm font-medium text-violet-700 hover:underline">
                     Ouvrir le dossier
                     <ArrowRight className="w-4 h-4" />
+                </button>
+                <button onClick={openSymbol} className="text-sm text-violet-700 hover:underline">
+                    {symbol ? 'Associer son symbole' : 'Lui donner un symbole'}
                 </button>
                 {linked.length > 0 && (
                     <button onClick={() => setView('hubIdentity')} className="flex items-center gap-1.5 text-sm text-sky-700 hover:underline ml-auto">
@@ -82,8 +98,13 @@ const DesireVisionCard: React.FC<{ desire: Desire; identities: Identity[] }> = (
 
 const VisionHub: React.FC = () => {
     const { desires, identities, setView } = useAppStore();
+    const syncSymbols = useSymbolStore((s) => s.sync);
     const active = desires.filter((d) => d.status !== 'closed');
     const closed = desires.filter((d) => d.status === 'closed');
+
+    useEffect(() => {
+        void syncSymbols();
+    }, [syncSymbols]);
 
     return (
         <StageHub stageKey="vision">

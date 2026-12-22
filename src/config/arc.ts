@@ -154,6 +154,12 @@ export const ARC_MODULES: ArcModule[] = [
         purpose: 'Déclarer tes désirs (avoir / être), la personne que tu deviens et ce qui est en jeu.',
     },
     {
+        view: 'desireSymbols', stage: 'vision', group: 'Rendre la vision vivante', emoji: '🗝️',
+        label: 'Symbole & émotion',
+        purpose: 'Donner un symbole simple à un désir et l’associer à l’émotion de le vivre.',
+        isNew: true,
+    },
+    {
         view: 'manifestation', stage: 'vision', group: 'Rendre la vision vivante', emoji: '✨',
         label: 'Manifestation consciente',
         purpose: 'Programme guidé pour vivre un désir précis comme déjà acquis.',

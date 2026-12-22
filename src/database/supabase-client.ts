@@ -2060,6 +2060,66 @@ class SupabaseDatabaseClient {
 
         if (error) throw error;
     }
+
+    // ===== Symbole & émotion (migration 20261222_desire_symbols) =====
+    // Lignes brutes (snake_case) : la conversion vit dans utils/symbols/symbolModel.ts.
+
+    /** Lignes de l'utilisateur, toutes pages confondues (PostgREST en renvoie 1000 au plus). Lève une erreur si la table est absente. */
+    private async selectAllOwnRows(table: string, columns: string): Promise<Record<string, unknown>[]> {
+        const user = await this.getCurrentUser();
+        if (!user) throw new Error('Utilisateur non authentifié');
+
+        const pageSize = 1000;
+        const rows: Record<string, unknown>[] = [];
+        for (;;) {
+            const { data, error } = await this.supabase
+                .from(table)
+                .select(columns)
+                .eq('user_id', user.id)
+                .order('id', { ascending: true })
+                .range(rows.length, rows.length + pageSize - 1);
+
+            if (error) throw error;
+            const page = (data ?? []) as unknown as Record<string, unknown>[];
+            rows.push(...page);
+            if (page.length < pageSize) return rows;
+        }
+    }
+
+    /** Ajoute ou met à jour des lignes (clé : user_id + id) — idempotent. */
+    private async upsertOwnRows(table: string, rows: Record<string, unknown>[]): Promise<void> {
+        if (rows.length === 0) return;
+        const user = await this.getCurrentUser();
+        if (!user) throw new Error('Utilisateur non authentifié');
+
+        const { error } = await this.supabase
+            .from(table)
+            .upsert(rows.map((row) => ({ ...row, user_id: user.id })), { onConflict: 'user_id,id' });
+
+        if (error) throw error;
+    }
+
+    getDesireSymbolRows(): Promise<Record<string, unknown>[]> {
+        return this.selectAllOwnRows(
+            'desire_symbols',
+            'id, desire_id, glyph, color, intentions, emotions, memory, created_at, updated_at, deleted_at',
+        );
+    }
+
+    upsertDesireSymbolRows(rows: Record<string, unknown>[]): Promise<void> {
+        return this.upsertOwnRows('desire_symbols', rows);
+    }
+
+    getSymbolSessionRows(): Promise<Record<string, unknown>[]> {
+        return this.selectAllOwnRows(
+            'symbol_sessions',
+            'id, symbol_id, desire_id, mode, cycles, before_score, alone_score, note, ended_at',
+        );
+    }
+
+    upsertSymbolSessionRows(rows: Record<string, unknown>[]): Promise<void> {
+        return this.upsertOwnRows('symbol_sessions', rows);
+    }
 }
 
 export default SupabaseDatabaseClient;

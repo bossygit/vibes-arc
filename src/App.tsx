@@ -40,6 +40,7 @@ import ActionHub from '@/components/arc/ActionHub';
 import EvolutionHub from '@/components/arc/EvolutionHub';
 import StageContextBar from '@/components/arc/StageContextBar';
 import InnerWorldView from '@/components/innerWorld/InnerWorldView';
+import SymbolsView from '@/components/symbols/SymbolsView';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import Celebration from '@/components/Celebration';
 import { getCurrentDayIndex, isHabitActiveOnDay, getHabitStartDayIndex } from '@/utils/habitUtils';
@@ -104,6 +105,18 @@ function App() {
                         }
                     >
                         <InnerWorldView />
+                    </ErrorBoundary>
+                );
+            case 'desireSymbols':
+                return (
+                    <ErrorBoundary
+                        fallback={
+                            <div className="p-6 text-center text-sm text-slate-500">
+                                Le module Symbole & émotion n'a pas pu s'afficher. Recharge la page pour réessayer.
+                            </div>
+                        }
+                    >
+                        <SymbolsView />
                     </ErrorBoundary>
                 );
             // ── Modules (chacun rattaché à une étape dans src/config/arc.ts) ──
