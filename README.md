@@ -69,6 +69,13 @@ Vibes Arc n'est pas une collection d'outils de développement personnel : c'est 
 - Sauvegarde locale + Supabase après la migration [`20261222_desire_symbols.sql`](supabase/migrations/20261222_desire_symbols.sql) ; sans elle, tout reste dans le navigateur
 - Code : `src/components/symbols/`, `src/utils/symbols/symbolModel.ts` (pur, testé par `npm run test:symbols`), `src/store/useSymbolStore.ts`
 
+### 🎓 Teachability Index (widget iOS)
+- **Volonté d'apprendre × volonté de changer**, notées de 0 à 10 directement sur l'écran d'accueil ; le score (0–100) est l'aire du rectangle dans le carré de 10 × 10
+- Petit (boutons − / +), moyen et grand (un appui par note ; le grand ajoute le levier du jour et 14 jours d'historique), et une jauge sur l'écran verrouillé
+- « Modifier le widget » choisit le désir évalué ; par défaut « En général », pour qu'aucun désir ne s'affiche sans l'avoir voulu. Chaque jour repart vide
+- Notes gardées sur l'iPhone puis envoyées à `/api/widgets/check` (`op=teachability` : pas de nouvelle route, Vercel Hobby est limité à 12 fonctions) → table `teachability_checks` ([`20261223_teachability_checks.sql`](supabase/migrations/20261223_teachability_checks.sql))
+- Code : `ios/Vibes Arc/VibesArcWidgets/VibesArcTeachabilityWidget.swift` ; `npm run test:teachability`
+
 ### 🌙 Monde intérieur — Image Streaming × rêves (étape Évolution)
 - Lit le **coffre Obsidian** : `Practice/Image Streaming` (séances, `sessions_index.json`, `symbols.json`) et `Notion/Au pays des merveilles` (un fichier par rêve, frontmatter `Date`, `Details`, `People in the Dream`…)
 - **Échos** : un rêve et une séance à ±3 jours qui partagent un symbole précis
