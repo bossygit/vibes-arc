@@ -4,7 +4,26 @@
  * ne sont pas bundlés → FUNCTION_INVOCATION_FAILED. Pattern identique à api/widgets/v2.ts.
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { windowLength } from './_habitWindow';
+
+// ─── Fenêtre d'un signal ─────────────────────────────────────────────────────
+// Copie de api/_habitWindow.ts : Vercel ne retrouve pas les fichiers locaux importés
+// (la fonction plante au chargement). `npm run test:api` vérifie que rien n'est importé.
+const CALENDAR_START = Date.UTC(2025, 9, 1);
+
+const daysThrough = (year: number): number => (Date.UTC(year, 11, 31) - CALENDAR_START) / 86_400_000 + 1;
+
+function isOpenEnded(totalDays: number): boolean {
+    for (let year = 2026; year <= 2100; year++) {
+        const days = daysThrough(year);
+        if (days >= totalDays) return days === totalDays;
+    }
+    return false;
+}
+
+/** Longueur utile de la fenêtre au jour `todayIdx` (0 = 1er octobre 2025). */
+function windowLength(totalDays: number, todayIdx: number): number {
+    return isOpenEnded(totalDays) ? Math.max(totalDays, todayIdx + 2) : totalDays;
+}
 
 // ─── Ollama client (inlined) ─────────────────────────────────────────────────
 
