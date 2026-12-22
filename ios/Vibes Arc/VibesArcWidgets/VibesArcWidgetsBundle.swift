@@ -12,6 +12,7 @@ import SwiftUI
 struct VibesArcWidgetsBundle: WidgetBundle {
     var body: some Widget {
         VibesArcSerieWidget()
+        VibesArcTeachabilityWidget()
         VibesArcWidgets()
         VibesArcLockScreenWidget()
         VibesArcWidgetsControl()
