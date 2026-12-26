@@ -1,9 +1,12 @@
+import { todayLocalISO } from '@/utils/dateUtils';
+
 // Types pour le jeu de chèques imaginaires
 export interface MoneyMindsetSettings {
   initialAmount: number;
   increaseInterval: number; // en jours (ex: 3, 7)
   increaseAmount: number;
   currency: string;
+  holderName?: string; // nom écrit sur le chèque
 }
 
 export interface ImaginaryExpense {
@@ -30,6 +33,8 @@ export interface MoneyMindsetState {
   currentDay: number;
   settings: MoneyMindsetSettings;
   dailyChecks: Record<number, DailyCheck>;
+  latestDay?: number; // dernier chèque reçu (currentDay peut revenir en arrière)
+  latestDate?: string; // date locale à laquelle il a été reçu
 }
 
 // Émotions prédéfinies pour les dépenses
@@ -75,7 +80,7 @@ export const getCurrentDayInfo = (state: MoneyMindsetState): DailyCheck => {
 
   // Créer un nouveau jour
   const checkAmount = calculateCheckAmount(currentDay, settings);
-  const today = new Date().toISOString().split('T')[0];
+  const today = currentDay === state.latestDay && state.latestDate ? state.latestDate : todayLocalISO();
   
   return {
     day: currentDay,
@@ -85,6 +90,28 @@ export const getCurrentDayInfo = (state: MoneyMindsetState): DailyCheck => {
     totalSpent: 0,
     isCompleted: false,
   };
+};
+
+/**
+ * Un nouveau chèque chaque jour : au premier passage de la journée, on avance d'un chèque.
+ * Les jours sans visite ne comptent pas : on reprend là où on s'était arrêté.
+ */
+export const receiveTodaysCheck = (
+  state: MoneyMindsetState,
+  today: string = todayLocalISO()
+): MoneyMindsetState => {
+  if (!state.isStarted) return state;
+
+  let { latestDay, latestDate } = state;
+  if (latestDay === undefined || latestDate === undefined) {
+    // Données d'avant : le dernier chèque est le plus avancé, daté de sa première dépense.
+    latestDay = Math.max(state.currentDay, ...Object.keys(state.dailyChecks).map(Number));
+    latestDate = state.dailyChecks[latestDay]?.date ?? today;
+    if (latestDate >= today) return { ...state, latestDay, latestDate };
+  }
+  if (latestDate >= today) return state;
+
+  return { ...state, currentDay: latestDay + 1, latestDay: latestDay + 1, latestDate: today };
 };
 
 // Valider qu'une dépense est possible

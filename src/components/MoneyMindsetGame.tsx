@@ -27,14 +27,17 @@ import {
   predefinedEmotions,
   defaultSettings,
   canAddExpense,
+  receiveTodaysCheck,
 } from '@/data/moneyMindsetGame';
+import { todayLocalISO } from '@/utils/dateUtils';
+import AbundanceCheque from '@/components/abundance/AbundanceCheque';
 
 const STORAGE_KEY = 'moneyMindsetGame';
 
 const MoneyMindsetGame: React.FC = () => {
   const [state, setState] = useState<MoneyMindsetState>(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : initializeMoneyMindsetState();
+    return saved ? receiveTodaysCheck(JSON.parse(saved)) : initializeMoneyMindsetState();
   });
 
   const [showSettings, setShowSettings] = useState(false);
@@ -52,6 +55,19 @@ const MoneyMindsetGame: React.FC = () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   }, [state]);
 
+  // Application restée ouverte pendant la nuit : le chèque du jour arrive au retour sur la page.
+  useEffect(() => {
+    const onVisible = () => {
+      if (!document.hidden) setState((prev) => receiveTodaysCheck(prev));
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, []);
+
   const currentCheck = getCurrentDayInfo(state);
   const remainingAmount = currentCheck.checkAmount - currentCheck.totalSpent;
   const progressPercentage = (currentCheck.totalSpent / currentCheck.checkAmount) * 100;
@@ -59,7 +75,7 @@ const MoneyMindsetGame: React.FC = () => {
   // Démarrer le jeu
   const startGame = (customSettings?: Partial<MoneyMindsetSettings>) => {
     const newState = initializeMoneyMindsetState(customSettings);
-    setState({ ...newState, isStarted: true });
+    setState(receiveTodaysCheck({ ...newState, isStarted: true }));
   };
 
   // Ajouter une dépense
@@ -117,10 +133,12 @@ const MoneyMindsetGame: React.FC = () => {
       if (!confirm) return;
     }
 
-    setState((prev) => ({
-      ...prev,
-      currentDay: prev.currentDay + 1,
-    }));
+    setState((prev) => {
+      const currentDay = prev.currentDay + 1;
+      return currentDay > (prev.latestDay ?? prev.currentDay)
+        ? { ...prev, currentDay, latestDay: currentDay, latestDate: todayLocalISO() }
+        : { ...prev, currentDay };
+    });
   };
 
   // Aller au jour précédent
@@ -212,12 +230,12 @@ const MoneyMindsetGame: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* En-tête avec navigation */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-3xl font-bold text-slate-800 flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-2xl sm:text-3xl font-bold text-slate-800 flex items-center gap-3">
           <DollarSign className="w-8 h-8 text-green-600" />
           Chèques d'Abondance
         </h2>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setShowHistory(true)}
             className="btn-secondary flex items-center gap-2"
@@ -244,11 +262,11 @@ const MoneyMindsetGame: React.FC = () => {
 
       {/* Navigation entre jours */}
       <div className="card bg-gradient-to-br from-purple-50 to-pink-50 border-2 border-purple-200">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <button
             onClick={goToPreviousDay}
             disabled={state.currentDay === 1}
-            className="btn-secondary flex items-center gap-2 disabled:opacity-50"
+            className="btn-secondary flex items-center gap-2 disabled:opacity-50 max-sm:px-3 max-sm:text-sm"
           >
             <ArrowLeft className="w-4 h-4" />
             Jour précédent
@@ -267,7 +285,7 @@ const MoneyMindsetGame: React.FC = () => {
 
           <button
             onClick={goToNextDay}
-            className="btn-primary flex items-center gap-2"
+            className="btn-primary flex items-center gap-2 max-sm:px-3 max-sm:text-sm"
           >
             Jour suivant
             <ArrowRight className="w-4 h-4" />
@@ -276,27 +294,22 @@ const MoneyMindsetGame: React.FC = () => {
       </div>
 
       {/* Chèque du jour */}
-      <div className="card bg-gradient-to-br from-green-50 to-emerald-50 border-2 border-green-300">
-        <div className="flex items-start justify-between mb-4">
-          <div>
-            <h3 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-              <Sparkles className="w-6 h-6 text-green-600" />
-              Votre Chèque du Jour
-            </h3>
-            <p className="text-sm text-slate-600 mt-1">
-              Imaginez comment vous aimeriez dépenser cet argent
-            </p>
-          </div>
-          <div className="text-right">
-            <div className="text-sm text-slate-600">Montant</div>
-            <div className="text-4xl font-bold text-green-600">
-              {currentCheck.checkAmount.toLocaleString()} <span className="text-2xl">{state.settings.currency}</span>
-            </div>
-          </div>
-        </div>
+      <AbundanceCheque
+        day={currentCheck.day}
+        date={currentCheck.date}
+        amount={currentCheck.checkAmount}
+        currency={state.settings.currency}
+        holder={state.settings.holderName ?? ''}
+        onHolderChange={(holderName) =>
+          setState((prev) => ({ ...prev, settings: { ...prev.settings, holderName } }))
+        }
+        received={currentCheck.isCompleted}
+      />
 
+      <div className="card">
+        <p className="text-slate-700">Imagine comment tu aimerais dépenser cet argent.</p>
         {/* Barre de progression */}
-        <div className="mt-6">
+        <div className="mt-4">
           <div className="flex items-center justify-between mb-2">
             <span className="text-sm font-medium text-slate-700">
               Dépensé : {currentCheck.totalSpent.toLocaleString()} {state.settings.currency}
@@ -658,6 +671,7 @@ const SettingsScreen: React.FC<{
 
   const handleSave = () => {
     onSave({
+      ...settings,
       initialAmount,
       increaseInterval,
       increaseAmount,
