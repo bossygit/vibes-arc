@@ -5,18 +5,14 @@
  * → relâcher → le symbole seul → noter ce qui est venu.
  * Rappel : le symbole seul, puis la note.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
-import { useAppStore } from '@/store/useAppStore';
+import { Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { useSymbolStore } from '@/store/useSymbolStore';
 import type { DesireSymbol, SymbolSession as SessionRecord, SymbolSessionMode } from '@/types/desireSymbol';
-import { getCurrentDayIndex } from '@/utils/habitUtils';
-import { totalDays } from '@/utils/dateUtils';
 import { buildTimeline, stepIndexAt, timelineDuration, type SymbolPhase, type TimelineStep } from '@/utils/symbols/symbolModel';
 import SymbolGlyph from './SymbolGlyph';
 
-const HABIT_NAME = 'Symbole & émotion';
 const SOUND_KEY = 'vibes-arc-symbol-sound';
 
 type Stage = 'before' | 'run' | 'rate' | 'done';
@@ -110,7 +106,6 @@ const SymbolSession: React.FC<SymbolSessionProps> = ({ symbol, desireTitle, mode
     const [paused, setPaused] = useState(false);
     const [sound, setSound] = useState(() => { try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch { return true; } });
     const [saved, setSaved] = useState<SessionRecord | null>(null);
-    const [habitFeedback, setHabitFeedback] = useState<string | null>(null);
 
     const audioRef = useRef<AudioContext | null>(null);
     const dialogRef = useRef<HTMLDivElement>(null);
@@ -213,19 +208,6 @@ const SymbolSession: React.FC<SymbolSessionProps> = ({ symbol, desireTitle, mode
         setStage('done');
     };
 
-    const markHabit = useCallback(async () => {
-        try {
-            const { habits, addHabit, toggleHabitDay } = useAppStore.getState();
-            const today = getCurrentDayIndex();
-            const habit = habits.find((h) => h.name === HABIT_NAME)
-                ?? await addHabit({ name: HABIT_NAME, type: 'start', totalDays, linkedIdentities: [] });
-            if (!habit.progress[today]) await toggleHabitDay(habit.id, today);
-            setHabitFeedback('Signal coché pour aujourd’hui ✓');
-        } catch {
-            setHabitFeedback('Impossible de cocher le signal. Vérifie ta connexion.');
-        }
-    }, []);
-
     const text = step ? phaseText(step, symbol, sound) : null;
     const look = step ? LOOK[step.phase] : LOOK.alone;
     const emotionLabel = symbol.emotions[0]?.toLowerCase() ?? 'l’émotion';
@@ -320,13 +302,7 @@ const SymbolSession: React.FC<SymbolSessionProps> = ({ symbol, desireTitle, mode
                                             : 'Une note basse est normale au début : le lien vient avec la répétition.'}
                                 </p>
                             </div>
-                            <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                                <button onClick={() => void markHabit()} className="flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-white/10 font-medium hover:bg-white/20 transition">
-                                    <CheckCircle2 className="w-4 h-4" aria-hidden /> Marquer comme signal du jour
-                                </button>
-                                <button onClick={onClose} className="px-5 py-3 rounded-lg bg-white text-violet-950 font-semibold hover:bg-violet-100 transition">Terminer</button>
-                            </div>
-                            {habitFeedback && <p className="text-sm text-white/80" role="status">{habitFeedback}</p>}
+                            <button onClick={onClose} className="px-5 py-3 rounded-lg bg-white text-violet-950 font-semibold hover:bg-violet-100 transition">Terminer</button>
                         </div>
                     )}
                 </div>
