@@ -1,335 +1,161 @@
-import React, { useState, useEffect } from 'react';
-import { useAppStore } from '@/store/useAppStore';
-import { PREDEFINED_SEGMENTS, SegmentIntendingEntry, EMOTIONAL_LABELS } from '@/types';
-import { proposeSegmentIntentions } from '@/services/segmentIntendingService';
-import { getCurrentDayIndex } from '@/utils/habitUtils';
-import { totalDays } from '@/utils/dateUtils';
-import { Sparkles, Loader2, ChevronDown, CheckCircle2, Target, History, AlertTriangle } from 'lucide-react';
-
 /**
- * Jeu Segment Intending (Process #11 — Esther Hicks, Ask and It Is Given pp. 217-224).
- *
- * Boucle : définir le segment à venir → gate émotionnel → l'IA propose 3 intentions
- * pré-pavées (gemma4 via Ollama Cloud) → choisir → enregistrer → résultat après coup.
- * L'historique enregistré nourrit le modèle pour de meilleures propositions.
+ * Segment Intending (Process #11 — Esther Hicks, Ask and It Is Given).
+ * Avant chaque moment de la journée, décider comment on veut le vivre.
  */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { format } from 'date-fns';
+import { fr } from 'date-fns/locale';
+import { Check } from 'lucide-react';
+import { useAppStore } from '@/store/useAppStore';
+import DayEditor from '@/components/segments/DayEditor';
+import OutcomeButtons from '@/components/segments/OutcomeButtons';
+import SegmentComposer from '@/components/segments/SegmentComposer';
+import { entryDay, loadDay, readyForOutcome, sameSegment, saveDay, stillFresh, summarizeWeek, viewDay, type DaySegment } from '@/utils/segments/segmentDay';
+import { todayLocalISO } from '@/utils/dateUtils';
+
+/** Le moment ouvert : un segment de la journée, ou un moment libre. */
+type Open = { segment: DaySegment | null } | null;
+
 const SegmentIntendingView: React.FC = () => {
-    const { segmentIntendingEntries, addSegmentIntendingEntry, setSegmentOutcome, setView } = useAppStore();
+    const entries = useAppStore((s) => s.segmentIntendingEntries);
+    const load = useAppStore((s) => s.loadSegmentIntendingEntries);
+    const [day, setDay] = useState(loadDay);
+    const [editing, setEditing] = useState(false);
+    const [open, setOpen] = useState<Open>(null);
+    /** Change à chaque ouverture : un formulaire neuf, sauf pendant l'écran de confirmation */
+    const [visit, setVisit] = useState(0);
+    const [now, setNow] = useState(() => new Date());
+    const [shown, setShown] = useState(5);
+    const composer = useRef<HTMLElement>(null);
 
-    // ── Formulaire ──
-    const [selectedKey, setSelectedKey] = useState<string>('morning_prep');
-    const [customLabel, setCustomLabel] = useState('');
-    const [context, setContext] = useState('');
-    const [setpoint, setSetpoint] = useState<number | null>(null);
-
-    // ── IA ──
-    const [intentions, setIntentions] = useState<string[]>([]);
-    const [selectedIntention, setSelectedIntention] = useState<string | null>(null);
-    const [generating, setGenerating] = useState(false);
-    const [error, setError] = useState('');
-
-    // ── Outcome ──
-    const [outcomeDrafts, setOutcomeDrafts] = useState<Record<number, string>>({});
-    const [savedEntry, setSavedEntry] = useState<SegmentIntendingEntry | null>(null);
-
+    useEffect(() => { void load(); }, [load]);
+    useEffect(() => { saveDay(day); }, [day]);
     useEffect(() => {
-        // Charger l'historique au montage (si la table existe déjà)
-        useAppStore.getState().loadSegmentIntendingEntries();
+        const tick = () => setNow(new Date());
+        const id = window.setInterval(tick, 60_000);
+        document.addEventListener('visibilitychange', tick);
+        return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', tick); };
     }, []);
 
-    const segmentLabel = selectedKey === 'custom' ? (customLabel.trim() || 'Segment personnalisé') :
-        PREDEFINED_SEGMENTS.find((s) => s.key === selectedKey)?.label ?? selectedKey;
+    const view = useMemo(() => viewDay(day, entries, now), [day, entries, now]);
+    const week = useMemo(() => summarizeWeek(entries, now), [entries, now]);
+    const past = useMemo(() => entries.filter((e) => entryDay(e) !== todayLocalISO(now)), [entries, now]);
 
-    const gateOk = setpoint === null || setpoint <= 11;
+    // Le prochain moment s'ouvre tout seul ; il reste ouvert tant qu'on n'en choisit pas un autre.
+    useEffect(() => {
+        if (open === null && view.next) setOpen({ segment: view.next });
+    }, [open, view.next]);
 
-    const handleGenerate = async () => {
-        setError('');
-        setSelectedIntention(null);
-        setIntentions([]);
-        setGenerating(true);
-        try {
-            const result = await proposeSegmentIntentions({
-                segmentKey: selectedKey,
-                segmentLabel,
-                context: context.trim() || undefined,
-                emotionalSetpoint: setpoint ?? undefined,
-            });
-            setIntentions(result.intentions);
-        } catch (e: any) {
-            setError(e?.message ?? 'Impossible de générer les intentions');
-        } finally {
-            setGenerating(false);
-        }
+    const pick = (segment: DaySegment | null) => {
+        setOpen({ segment });
+        setVisit((v) => v + 1);
+        composer.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     };
-
-    const handleSave = async () => {
-        if (!selectedIntention) return;
-        const entry = await addSegmentIntendingEntry(
-            {
-                segmentKey: selectedKey,
-                segmentLabel,
-                context: context.trim() || undefined,
-                emotionalSetpoint: setpoint ?? undefined,
-            },
-            intentions,
-            selectedIntention
-        );
-        if (entry) {
-            // Coche l'habitude "Segment Intending" du jour (signal émis = intention réellement enregistrée)
-            try {
-                const { habits, addHabit, toggleHabitDay } = useAppStore.getState();
-                let habit = habits.find((h) => h.name === 'Segment Intending');
-                if (!habit) {
-                    habit = await addHabit({
-                        name: 'Segment Intending',
-                        type: 'start',
-                        totalDays,
-                        linkedIdentities: [],
-                    });
-                }
-                const todayIdx = getCurrentDayIndex();
-                if (habit && !habit.progress[todayIdx]) {
-                    await toggleHabitDay(habit.id, todayIdx);
-                }
-            } catch {
-                // Silencieux : l'entrée est déjà enregistrée, la coche habitude est un bonus
-            }
-            setSavedEntry(entry);
-            // Réinitialiser le formulaire
-            setIntentions([]);
-            setSelectedIntention(null);
-            setContext('');
-            setSetpoint(null);
-            setTimeout(() => setSavedEntry(null), 4000);
-        }
-    };
-
-    const saveOutcome = (entryId: number) => {
-        const text = (outcomeDrafts[entryId] ?? '').trim();
-        if (!text) return;
-        setSegmentOutcome(entryId, text);
-        setOutcomeDrafts((d) => ({ ...d, [entryId]: '' }));
+    const done = () => {
+        setOpen(null);
+        setVisit((v) => v + 1);
+        setNow(new Date());
     };
 
     return (
-        <div className="max-w-3xl mx-auto p-4 space-y-5">
-            {/* ── En-tête ── */}
-            <div className="bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white rounded-2xl p-5 shadow-lg">
-                <div className="flex items-center justify-between">
-                    <h1 className="text-2xl font-bold">Segment Intending</h1>
-                    <span className="bg-white/20 text-xs font-semibold px-2 py-1 rounded-full">Process #11</span>
-                </div>
-                <p className="mt-2 text-sm text-violet-100">
-                    Pré-pave la vibration du segment que tu t'apprêtes à vivre, <b>avant</b> d'y entrer.
-                    Une intention au présent, avec attente : « Voilà ce que je veux pour ce moment. Je le veux et je l'attends. »
-                </p>
-            </div>
+        <div className="space-y-6">
+            <header>
+                <h1 className="text-2xl md:text-3xl font-bold text-slate-900">Segment Intending</h1>
+                <p className="text-slate-600 mt-2 max-w-2xl">Avant chaque moment de ta journée, décide comment tu veux le vivre. Une phrase suffit.</p>
+                <p className="text-sm text-slate-600 mt-1">Inspiré d’Abraham-Hicks.</p>
+            </header>
 
-            {/* ── 1. Gate émotionnel ── */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-                <h2 className="font-semibold text-slate-800 flex items-center gap-2">
-                    <Target className="w-4 h-4 text-violet-500" /> 1. Ton set-point émotionnel
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                    Le processus est le plus puissant entre (4) Attente positive et (11) Accablement. Optionnel — mais honnête.
-                </p>
-                <div className="mt-3 flex items-center gap-3 flex-wrap">
-                    <select
-                        value={setpoint ?? ''}
-                        onChange={(e) => setSetpoint(e.target.value ? Number(e.target.value) : null)}
-                        className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
-                    >
-                        <option value="">Non renseigné</option>
-                        {Array.from({ length: 22 }, (_, i) => i + 1).map((n) => (
-                            <option key={n} value={n}>{n} — {EMOTIONAL_LABELS[n]?.split(' / ')[0]}</option>
-                        ))}
-                    </select>
-                    {setpoint !== null && (
-                        <span className={`text-xs font-medium px-2 py-1 rounded-full ${gateOk ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
-                            {gateOk ? (setpoint <= 7 ? 'Aligné ✅' : 'Zone utile du processus') : 'Résistance — pivote d\'abord'}
-                        </span>
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] items-start">
+                <section ref={composer} className="card scroll-mt-20" aria-labelledby="segment-ouvert">
+                    {open ? (
+                        <>
+                            <h2 id="segment-ouvert" className="mb-5 text-xl font-bold text-slate-900">
+                                {open.segment ? open.segment.label : 'Un autre moment'}
+                                {open.segment && <span className="ml-2 font-normal text-slate-600 tabular-nums">{open.segment.time}</span>}
+                            </h2>
+                            <SegmentComposer key={visit} segment={open.segment} onDone={done} />
+                        </>
+                    ) : (
+                        <>
+                            <h2 id="segment-ouvert" className="text-xl font-bold text-slate-900">{view.rows.some((r) => r.entry) ? 'Ta journée est posée.' : 'Rien d’autre de prévu aujourd’hui.'}</h2>
+                            <p className="mt-2 text-slate-700">Un appel, une visite, un trajet ? Tu peux préparer n’importe quel moment.</p>
+                            <button type="button" onClick={() => pick(null)} className="btn-primary mt-4">Préparer un autre moment</button>
+                        </>
                     )}
-                </div>
-                {!gateOk && (
-                    <div className="mt-3 flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl p-3">
-                        <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
-                        <p className="text-xs text-amber-800">
-                            En mauvaise humeur, tu projettes la même vibration dans le segment — intentionner depuis là
-                            pré-pave la résistance. <button onClick={() => setView('pivotCoach')} className="underline font-semibold">Fais un Pivot d'abord</button>, puis reviens.
+                </section>
+
+                <section className="card" aria-labelledby="ma-journee">
+                    <div className="flex items-center justify-between gap-3">
+                        <h2 id="ma-journee" className="text-lg font-semibold text-slate-900">Ta journée</h2>
+                        {!editing && <button type="button" onClick={() => setEditing(true)} className="min-h-[2.75rem] px-3 -mr-3 rounded-lg text-sm font-medium text-violet-800 hover:bg-violet-50">Changer les moments</button>}
+                    </div>
+                    {editing ? (
+                        <DayEditor day={day} onChange={setDay} onClose={() => { setEditing(false); setOpen(null); setVisit((v) => v + 1); }} />
+                    ) : (
+                        <>
+                            <ol className="mt-2 divide-y divide-slate-200">
+                                {view.rows.map(({ segment, entry }) => {
+                                    const isNext = !!view.next && sameSegment(segment, view.next);
+                                    const isOpen = !!open?.segment && sameSegment(segment, open.segment);
+                                    return (
+                                        <li key={`${segment.key}-${segment.label}`} className="py-1">
+                                            {entry ? (
+                                                <div className="flex gap-3 py-2.5">
+                                                    <span className="w-12 flex-shrink-0 text-sm leading-6 text-slate-600 tabular-nums">{segment.time}</span>
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="flex items-center gap-1.5 font-medium text-slate-900">{segment.label}<Check aria-label="intention posée" className="w-4 h-4 text-violet-700" /></p>
+                                                        <p className="text-slate-700">{entry.chosenIntention}</p>
+                                                        {(entry.outcome || readyForOutcome(entry, entries, now)) && <OutcomeButtons entry={entry} />}
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <button type="button" aria-current={isOpen ? 'true' : undefined} onClick={() => pick(segment)} className={`flex w-full gap-3 -mx-3 px-3 py-2.5 rounded-lg text-left transition-colors ${isOpen ? 'bg-violet-50' : 'hover:bg-slate-50'}`} style={{ width: 'calc(100% + 1.5rem)' }}>
+                                                    <span className="w-12 flex-shrink-0 text-sm leading-6 text-slate-600 tabular-nums">{segment.time}</span>
+                                                    <span className="min-w-0 flex-1 font-medium text-slate-900">{segment.label}</span>
+                                                    {isNext && <span className="text-sm leading-6 font-medium text-violet-800">Prochain</span>}
+                                                </button>
+                                            )}
+                                        </li>
+                                    );
+                                })}
+                                {view.extras.map((entry) => (
+                                    <li key={entry.id} className="flex gap-3 py-3.5">
+                                        <span className="w-12 flex-shrink-0 text-sm leading-6 text-slate-600 tabular-nums">{format(new Date(entry.createdAt), 'HH:mm')}</span>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="flex items-center gap-1.5 font-medium text-slate-900">{entry.segmentLabel}<Check aria-label="intention posée" className="w-4 h-4 text-violet-700" /></p>
+                                            <p className="text-slate-700">{entry.chosenIntention}</p>
+                                            {(entry.outcome || readyForOutcome(entry, entries, now)) && <OutcomeButtons entry={entry} />}
+                                        </div>
+                                    </li>
+                                ))}
+                            </ol>
+                            <button type="button" onClick={() => pick(null)} className="btn-secondary mt-3 w-full">Un autre moment</button>
+                        </>
+                    )}
+                </section>
+            </div>
+
+            {past.length > 0 && (
+                <section className="card" aria-labelledby="segments-passes">
+                    <h2 id="segments-passes" className="text-lg font-semibold text-slate-900">Les jours d’avant</h2>
+                    {week.segments > 0 && (
+                        <p className="mt-1 text-slate-700">
+                            Ces 7 derniers jours : {week.segments} moment{week.segments > 1 ? 's' : ''} préparé{week.segments > 1 ? 's' : ''}.
+                            {week.rated >= 3 && ` ${week.wanted} sur ${week.rated} comme voulu, ou mieux.`}
                         </p>
-                    </div>
-                )}
-            </div>
-
-            {/* ── 2. Segment ── */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-                <h2 className="font-semibold text-slate-800 flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-violet-500" /> 2. Quel est ton prochain segment ?
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                    Un segment change dès que tes intentions changent : téléphone, véhicule, entrée dans une pièce, repas, coucher…
-                </p>
-                <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {PREDEFINED_SEGMENTS.map((s) => (
-                        <button
-                            key={s.key}
-                            onClick={() => { setSelectedKey(s.key); setIntentions([]); setSelectedIntention(null); }}
-                            className={`text-left px-3 py-2 rounded-xl border text-sm transition-colors ${
-                                selectedKey === s.key
-                                    ? 'border-violet-500 bg-violet-50 text-violet-800 font-medium'
-                                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-                            }`}
-                        >
-                            {s.emoji} {s.label}
-                        </button>
-                    ))}
-                    <button
-                        onClick={() => { setSelectedKey('custom'); setIntentions([]); setSelectedIntention(null); }}
-                        className={`text-left px-3 py-2 rounded-xl border text-sm transition-colors ${
-                            selectedKey === 'custom'
-                                ? 'border-violet-500 bg-violet-50 text-violet-800 font-medium'
-                                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-                        }`}
-                    >
-                        ✨ Segment personnalisé
-                    </button>
-                </div>
-                {selectedKey === 'custom' && (
-                    <input
-                        value={customLabel}
-                        onChange={(e) => setCustomLabel(e.target.value)}
-                        placeholder="Nomme ton segment… (ex: Négociation avec le client X)"
-                        className="mt-3 w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"
-                    />
-                )}
-                <textarea
-                    value={context}
-                    onChange={(e) => setContext(e.target.value)}
-                    placeholder="Que se passe-t-il ? Qu'est-ce qui pourrait dérailler ? (ex: j'appelle le fournisseur, il risque de me presser sur le prix)"
-                    rows={2}
-                    className="mt-3 w-full border border-slate-300 rounded-xl px-3 py-2 text-sm resize-none"
-                />
-            </div>
-
-            {/* ── 3. Génération IA ── */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                    <h2 className="font-semibold text-slate-800 flex items-center gap-2">
-                        <Target className="w-4 h-4 text-violet-500" /> 3. Intentions pré-pavées
-                    </h2>
-                    <span className="text-[10px] text-slate-400">gemma4 · Ollama Cloud</span>
-                </div>
-                <button
-                    onClick={handleGenerate}
-                    disabled={generating || (selectedKey === 'custom' && !customLabel.trim())}
-                    className="mt-3 w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors"
-                >
-                    {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                    {generating ? 'Abraham réfléchit…' : 'Générer mes intentions'}
-                </button>
-
-                {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
-
-                {intentions.length > 0 && (
-                    <div className="mt-4 space-y-2">
-                        <p className="text-xs text-slate-500">
-                            Choisis celle qui te fait le plus de bien <i>en la lisant</i> — le ressenti est le point d'attraction.
-                        </p>
-                        {intentions.map((intention, i) => (
-                            <button
-                                key={i}
-                                onClick={() => setSelectedIntention(intention)}
-                                className={`w-full text-left px-4 py-3 rounded-xl border text-sm transition-colors ${
-                                    selectedIntention === intention
-                                        ? 'border-fuchsia-500 bg-fuchsia-50 text-fuchsia-900 font-medium'
-                                        : 'border-slate-200 bg-white text-slate-700 hover:border-violet-300'
-                                }`}
-                            >
-                                <span className="font-semibold text-violet-500 mr-2">#{i + 1}</span>
-                                {intention}
-                            </button>
+                    )}
+                    <ul className="mt-2 divide-y divide-slate-200">
+                        {past.slice(0, shown).map((entry) => (
+                            <li key={entry.id} className="py-3.5">
+                                <p className="text-sm text-slate-600">{format(new Date(entry.createdAt), 'EEEE d MMMM', { locale: fr })}, {entry.segmentLabel}</p>
+                                <p className="mt-0.5 text-slate-900">{entry.chosenIntention ?? 'Sans intention notée'}</p>
+                                {(entry.outcome || stillFresh(entry, now)) && <OutcomeButtons entry={entry} />}
+                            </li>
                         ))}
-                        {selectedIntention && (
-                            <button
-                                onClick={handleSave}
-                                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors"
-                            >
-                                <CheckCircle2 className="w-4 h-4" /> Prendre cette intention
-                            </button>
-                        )}
-                    </div>
-                )}
-
-                {savedEntry && (
-                    <div className="mt-4 bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-sm text-emerald-800">
-                        ✅ Intention enregistrée : « {savedEntry.chosenIntention} » — le chemin est pré-pavé.
-                    </div>
-                )}
-            </div>
-
-            {/* ── 4. Historique ── */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-                <h2 className="font-semibold text-slate-800 flex items-center gap-2">
-                    <History className="w-4 h-4 text-violet-500" /> Historique des segments pré-pavés
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                    Chaque entrée enregistrée affine les prochaines intentions du modèle. Reviens noter le résultat après coup.
-                </p>
-
-                {segmentIntendingEntries.length === 0 ? (
-                    <p className="mt-4 text-sm text-slate-400 text-center py-6">Aucune entrée pour l'instant. Pré-pave ton premier segment !</p>
-                ) : (
-                    <div className="mt-3 space-y-3 max-h-96 overflow-y-auto pr-1">
-                        {segmentIntendingEntries.map((entry) => (
-                            <div key={entry.id} className="border border-slate-200 rounded-xl p-3">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-sm font-semibold text-slate-800">
-                                        {PREDEFINED_SEGMENTS.find((s) => s.key === entry.segmentKey)?.emoji ?? '✨'} {entry.segmentLabel}
-                                    </span>
-                                    <span className="text-[10px] text-slate-400">{entry.date}</span>
-                                </div>
-                                {entry.context && <p className="text-xs text-slate-500 mt-1">« {entry.context} »</p>}
-                                {entry.chosenIntention && (
-                                    <p className="text-sm text-fuchsia-700 mt-2"><b>Intention :</b> {entry.chosenIntention}</p>
-                                )}
-                                {entry.outcome ? (
-                                    <p className="text-xs text-emerald-700 mt-2 bg-emerald-50 rounded-lg px-2 py-1"><b>Résultat :</b> {entry.outcome}</p>
-                                ) : (
-                                    <div className="mt-2 flex gap-2">
-                                        <input
-                                            value={outcomeDrafts[entry.id] ?? ''}
-                                            onChange={(e) => setOutcomeDrafts((d) => ({ ...d, [entry.id]: e.target.value }))}
-                                            placeholder="Comment s'est passé le segment ?"
-                                            className="flex-1 border border-slate-300 rounded-lg px-2 py-1 text-xs"
-                                        />
-                                        <button
-                                            onClick={() => saveOutcome(entry.id)}
-                                            disabled={!(outcomeDrafts[entry.id] ?? '').trim()}
-                                            className="text-xs bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-white px-3 py-1 rounded-lg"
-                                        >
-                                            Noter
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-                        ))}
-                    </div>
-                )}
-            </div>
-
-            <details className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs text-slate-500">
-                <summary className="cursor-pointer font-semibold text-slate-600 flex items-center gap-1">
-                    <ChevronDown className="w-3 h-3" /> Pourquoi ça marche (Abraham, Process #11)
-                </summary>
-                <ul className="mt-2 list-disc pl-4 space-y-1">
-                    <li>Il est plus facile de créer une expérience future améliorée que de changer une expérience déjà en cours.</li>
-                    <li>Tu pré-paves constamment ton futur sans le savoir — ce processus te rend conscient de ce que tu projettes.</li>
-                    <li>Un seul segment à la fois : la spécificité apporte clarté, pouvoir et vitesse.</li>
-                    <li>Tu es un aimant : le ressenti EST le point d'attraction. Choisis l'intention qui change ton ressenti maintenant.</li>
-                    <li>Si le segment concerne quelque chose que tu n'as jamais aimé faire, ce n'est pas l'outil le plus adapté — utilise un processus plus lourd (#13-#22) ou pivote.</li>
-                    <li>Si aucune intention positive ne vient facilement : arrête-toi, change de sujet, reviens plus tard. Ne force jamais.</li>
-                </ul>
-            </details>
+                    </ul>
+                    {past.length > shown && <button type="button" onClick={() => setShown((n) => n + 10)} className="btn-secondary mt-3">Voir plus</button>}
+                </section>
+            )}
         </div>
     );
 };

@@ -2,7 +2,7 @@
  * Focus 17/68 — écrire quelque chose de positif, 17 ou 68 secondes, sans s'arrêter (Abraham-Hicks).
  * On part de l'émotion du moment, on choisit un sujet, on écrit, puis on regarde où l'on est. Chaque palier de 17 s remplit un quart de face du solide.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { useAppStore } from '@/store/useAppStore';
@@ -12,10 +12,9 @@ import FeelingPicker from '@/components/focus/FeelingPicker';
 import FocusDashboard from '@/components/focus/FocusDashboard';
 import FocusRunner from '@/components/focus/FocusRunner';
 import PolyhedronVisual from '@/components/focus/PolyhedronVisual';
-import { daysHeld, easySubjects, engrave, suggestedThoughts, summarize, type FocusGoal, type FocusSession } from '@/utils/focus/focusSession';
+import { useFocusPractice } from '@/components/focus/useFocusPractice';
+import { daysHeld, easySubjects, suggestedThoughts, summarize, type FocusGoal } from '@/utils/focus/focusSession';
 import { todayLocalISO } from '@/utils/dateUtils';
-import { syncFocusHabitOnSession } from '@/utils/focusHabitSync';
-import { loadFocusShapeData, saveFocusShapeData } from '@/utils/focusShapeStore';
 
 const GOALS: { value: FocusGoal; detail: string }[] = [
     { value: 17, detail: 'Un quart de face' },
@@ -43,8 +42,8 @@ const ThoughtList: React.FC<{ title: string; items: string[]; current: string; o
 
 const FocusHoldView: React.FC = () => {
     const desires = useAppStore((s) => s.desires);
-    const { sessions, cloud, localWriteFailed, sync, add, setAfter } = useFocusStore();
-    const [solid, setSolid] = useState(loadFocusShapeData);
+    const { sessions, cloud, localWriteFailed, sync, setAfter } = useFocusStore();
+    const { solid, setSolid, shape, faces, quarters, onHeld } = useFocusPractice();
     const [before, setBefore] = useState<number | null>(null);
     const [thought, setThought] = useState(() => solid.kept?.thought ?? '');
     const [goal, setGoal] = useState<FocusGoal>(17);
@@ -52,7 +51,6 @@ const FocusHoldView: React.FC = () => {
     const [run, setRun] = useState<number | null>(null);
 
     useEffect(() => { void sync(); }, [sync]);
-    useEffect(() => { saveFocusShapeData(solid); }, [solid]);
 
     const summary = useMemo(() => summarize(sessions), [sessions]);
     const suggestions = suggestedThoughts(before);
@@ -65,22 +63,7 @@ const FocusHoldView: React.FC = () => {
     const toggleKept = () => setSolid((d) => ({ ...d, kept: keeping ? null : { thought: thought.trim(), since: todayLocalISO() } }));
     const activeDesires = desires.filter((d) => d.status !== 'closed').map((d) => d.title).slice(0, 4);
 
-    const shape = getPolyhedron(solid.selected);
-    const faces = solid.shapes[shape.id] ?? [];
-    const quarters = solid.quarters[shape.id] ?? 0;
     const completions = solid.completions[shape.id] ?? 0;
-
-    const onHeld = useCallback((session: Omit<FocusSession, 'id'>) => {
-        const result = engrave(faces, quarters, session.milestoneReached, shape.faceCount);
-        setSolid((d) => ({
-            ...d,
-            shapes: { ...d.shapes, [shape.id]: result.faces },
-            quarters: { ...d.quarters, [shape.id]: result.quarters },
-            completions: result.completed ? { ...d.completions, [shape.id]: (d.completions[shape.id] ?? 0) + 1 } : d.completions,
-        }));
-        void syncFocusHabitOnSession();
-        return { session: add(session), shapeCompleted: result.completed };
-    }, [add, faces, quarters, shape]);
 
     const pick = (t: string) => {
         setThought(t);

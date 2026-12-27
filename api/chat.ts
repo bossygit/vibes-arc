@@ -162,6 +162,25 @@ async function sbGet<T = Record<string, unknown>[]>(
     }
 }
 
+async function sbPatch(
+    table: string,
+    params: Record<string, string>,
+    body: unknown
+): Promise<{ data: unknown[]; error: string | null }> {
+    try {
+        const { url, headers } = sbHeaders();
+        const r = await fetch(`${url}/rest/v1/${table}?${buildPostgrestQueryString(params)}`, {
+            method: 'PATCH',
+            headers: { ...headers, Prefer: 'return=representation' },
+            body: JSON.stringify(body),
+        });
+        if (!r.ok) return { data: [], error: await r.text() };
+        return { data: (await r.json()) as unknown[], error: null };
+    } catch (e) {
+        return { data: [], error: String(e) };
+    }
+}
+
 async function sbPost(
     table: string,
     body: unknown,
@@ -494,8 +513,10 @@ interface ChatRequest {
     sessionLog?: ControleCoachContext['sessionLog'];
     phaseIndex?: ControleCoachContext['phaseIndex'];
     segment?: SegmentIntendingContext;
-    action?: 'save' | 'intentions';
+    action?: 'save' | 'intentions' | 'outcome';
     deviceId?: string;
+    entryId?: number;
+    outcome?: string;
     entry?: {
         segmentKey: string;
         segmentLabel: string;
@@ -794,6 +815,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 );
                 if (error) return res.status(500).json({ error: 'Insert failed', detail: error });
                 return res.status(200).json({ ok: true, entry: Array.isArray(data) ? data[0] : data });
+            }
+
+            // ── Action 'outcome' : noter comment le moment s'est passé (iOS via deviceId) ──
+            if (action === 'outcome') {
+                const { entryId } = body;
+                const outcome = typeof body.outcome === 'string' ? body.outcome.trim().slice(0, 300) : '';
+                if (!deviceId || !Number.isInteger(entryId) || !outcome) {
+                    return res.status(400).json({ error: 'deviceId, entryId et outcome requis' });
+                }
+                const userId = await resolveUserId(deviceId);
+                if (!userId) {
+                    return res.status(403).json({ error: 'Appareil non lié. Lie ton appareil dans l\'onglet Liaison.' });
+                }
+                // Le filtre user_id interdit de toucher à l'entrée de quelqu'un d'autre.
+                const { data, error } = await sbPatch(
+                    'segment_intending_entries',
+                    { id: `eq.${entryId}`, user_id: `eq.${userId}` },
+                    { outcome, updated_at: new Date().toISOString() }
+                );
+                if (error) return res.status(500).json({ error: 'Update failed', detail: error });
+                if (data.length === 0) return res.status(404).json({ error: 'Moment introuvable' });
+                return res.status(200).json({ ok: true });
             }
 
             if (!segment?.segmentKey || !segment?.segmentLabel) {

@@ -306,10 +306,10 @@ export const useAppStore = create<AppState>((set) => {
                 experiments = await db.getExperiments();
             } catch { }
 
-            // Segment Intending — charger l'historique (30 dernières entrées)
+            // Segment Intending — charger l'historique (120 dernières entrées)
             let segmentIntendingEntries: SegmentIntendingEntry[] = [];
             try {
-                segmentIntendingEntries = await db.getSegmentIntendingEntries(30);
+                segmentIntendingEntries = await db.getSegmentIntendingEntries(120);
             } catch { }
 
             // Journal — charger les entrées (200 dernières)
@@ -1080,7 +1080,7 @@ export const useAppStore = create<AppState>((set) => {
 
         loadSegmentIntendingEntries: async () => {
             try {
-                const segmentIntendingEntries = await db.getSegmentIntendingEntries(30);
+                const segmentIntendingEntries = await db.getSegmentIntendingEntries(120);
                 set({ segmentIntendingEntries });
             } catch {
                 // silencieux : table pas encore migrée ou non authentifié
@@ -1097,7 +1097,7 @@ export const useAppStore = create<AppState>((set) => {
                 if (id === null) return null;
                 const entry: SegmentIntendingEntry = {
                     id,
-                    date: new Date().toISOString().slice(0, 10),
+                    date: todayLocalISO(),
                     segmentKey: draft.segmentKey,
                     segmentLabel: draft.segmentLabel,
                     context: draft.context,
@@ -1107,7 +1107,7 @@ export const useAppStore = create<AppState>((set) => {
                     createdAt: new Date().toISOString(),
                 };
                 set((state) => ({
-                    segmentIntendingEntries: [entry, ...state.segmentIntendingEntries].slice(0, 50),
+                    segmentIntendingEntries: [entry, ...state.segmentIntendingEntries].slice(0, 200),
                 }));
                 return entry;
             } catch (error) {

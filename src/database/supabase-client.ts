@@ -1520,7 +1520,7 @@ class SupabaseDatabaseClient {
             .from('segment_intending_entries')
             .insert({
                 user_id: user.id,
-                date: new Date().toISOString().slice(0, 10),
+                date: todayLocalISO(),
                 segment_key: entry.segmentKey,
                 segment_label: entry.segmentLabel,
                 context: entry.context ?? null,

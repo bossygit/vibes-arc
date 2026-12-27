@@ -69,6 +69,13 @@ Vibes Arc n'est pas une collection d'outils de développement personnel : c'est 
 - Sauvegarde locale + Supabase après la migration [`20261222_desire_symbols.sql`](supabase/migrations/20261222_desire_symbols.sql) ; sans elle, tout reste dans le navigateur
 - Code : `src/components/symbols/`, `src/utils/symbols/symbolModel.ts` (pur, testé par `npm run test:symbols`), `src/store/useSymbolStore.ts`
 
+### 🧭 Segment Intending (étape Action)
+- **Une intention en 20 secondes** : comment je veux vivre ce moment, puis une phrase au présent, à ajuster avec ses mots. L'IA (trois idées) est une aide facultative
+- **Ta journée** : 1 à 5 moments habituels avec leur heure, sur un seul écran ; le prochain s'ouvre tout seul, ceux qui sont passés sont laissés sans reproche. La liste est gardée dans le navigateur
+- **Le retour en un geste** : « Mieux que prévu », « Comme voulu », « Autrement », et un mot si on veut (colonne `outcome`)
+- **Les jours lourds** (au-dessus de 11 sur l'échelle) : 17 secondes de Focus sur un sujet facile, puis retour au moment
+- Code : `src/components/segments/`, `src/utils/segments/segmentDay.ts` (pur, testé par `npm run test:segments`)
+
 ### 🎯 Focus 17/68 (étape Action)
 - **La règle** : écrire quelque chose de positif, 17 ou 68 secondes, sans s'arrêter. Trois secondes sans lettre (ou l'onglet quitté) rompent l'élan : le chrono repart de zéro, le texte reste, et les paliers tenus d'affilée peuvent être gardés
 - **Avant** : l'émotion du moment (dix repères de l'échelle à 22 niveaux) et un sujet ; plus on est bas, plus les phrases proposées sont douces. Dès 17 s, la séance coche le signal du jour
