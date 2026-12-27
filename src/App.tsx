@@ -21,6 +21,7 @@ import CoachChat from '@/components/CoachChat';
 import KarmicGardenView from '@/components/KarmicGardenView';
 import ControleEjaculationView from '@/components/ControleEjaculationView';
 import PivotCoach from '@/components/PivotCoach';
+import AppreciationView from '@/components/AppreciationView';
 import FocusHoldView from '@/components/FocusHoldView';
 import InnerChildCheckin from '@/components/InnerChildCheckin';
 import MoodCheckin from '@/components/MoodCheckin';
@@ -152,6 +153,8 @@ function App() {
                 return <ControleEjaculationView />;
             case 'innerChild':
                 return <InnerChildCheckin />;
+            case 'appreciation':
+                return <AppreciationView />;
             case 'focusHold':
                 return <FocusHoldView />;
             case 'pivotCoach':

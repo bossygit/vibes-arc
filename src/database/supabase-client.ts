@@ -1561,7 +1561,7 @@ class SupabaseDatabaseClient {
         };
     }
 
-    async getJournalEntries(limit: number = 200): Promise<import('@/types').JournalEntry[]> {
+    async getJournalEntries(limit: number = 500): Promise<import('@/types').JournalEntry[]> {
         const user = await this.getCurrentUser();
         if (!user) throw new Error('Utilisateur non authentifié');
 

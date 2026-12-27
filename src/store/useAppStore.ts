@@ -312,10 +312,10 @@ export const useAppStore = create<AppState>((set) => {
                 segmentIntendingEntries = await db.getSegmentIntendingEntries(120);
             } catch { }
 
-            // Journal — charger les entrées (200 dernières)
+            // Journal — charger les entrées (500 dernières, carnet d'appréciation compris)
             let journalEntries: JournalEntry[] = [];
             try {
-                journalEntries = await db.getJournalEntries(200);
+                journalEntries = await db.getJournalEntries();
             } catch { }
 
             // Module Nutrition — profil, cibles et journal alimentaire.
@@ -1135,7 +1135,7 @@ export const useAppStore = create<AppState>((set) => {
 
         loadJournalEntries: async () => {
             try {
-                const journalEntries = await db.getJournalEntries(200);
+                const journalEntries = await db.getJournalEntries();
                 set({ journalEntries });
             } catch {
                 // silencieux : table pas encore migrée ou non authentifié

@@ -86,6 +86,13 @@ Vibes Arc n'est pas une collection d'outils de développement personnel : c'est 
 - Sauvegarde locale + Supabase ; le texte et les émotions demandent la migration [`20261227_focus_feelings.sql`](supabase/migrations/20261227_focus_feelings.sql)
 - Code : `src/components/focus/`, `src/utils/focus/focusSession.ts` (pur, testé par `npm run test:focus`), `src/store/useFocusStore.ts`
 
+### 📔 Mon carnet d'appréciation (étape Action)
+- **Un fait, une qualité, 17 secondes** : ce que j'ai fait aujourd'hui, la qualité que ça montre, puis le temps de le ressentir. La page est enregistrée avant les 17 secondes
+- **Rester vrai** : un conseil quand la phrase se diminue (« c'est normal ») ou devient trop grande (« je suis formidable ») ; « j'avais peur, mais j'ai appelé » est laissé tel quel
+- **Les jours difficiles** (bouton, ou d'office à partir de 14 sur l'échelle du jour) : trois anciennes pages, qui changent chaque jour, puis quelques mots écrits comme à un ami
+- **Pas de table en plus** : ce sont des entrées du Journal, reconnues à leur `prompt` (« Carnet d'appréciation : Courage ») ; le coach les lit. Aucun signal n'est créé dans le tableau de bord
+- Code : `src/components/AppreciationView.tsx`, `src/components/appreciation/`, `src/utils/appreciation/appreciation.ts` (pur, testé par `npm run test:appreciation`)
+
 ### 🎓 Teachability Index (widget iOS)
 - **Volonté d'apprendre × volonté de changer**, notées de 0 à 10 directement sur l'écran d'accueil ; le score (0–100) est l'aire du rectangle dans le carré de 10 × 10
 - Petit (boutons − / +), moyen et grand (un appui par note ; le grand ajoute le levier du jour et 14 jours d'historique), et une jauge sur l'écran verrouillé

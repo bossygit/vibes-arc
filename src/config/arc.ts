@@ -249,6 +249,12 @@ export const ARC_MODULES: ArcModule[] = [
         purpose: '28 jours d’appréciation, une preuve par jour.',
     },
     {
+        view: 'appreciation', stage: 'action', group: 'Pratiques', emoji: '📔',
+        label: 'Mon carnet d’appréciation',
+        purpose: 'Un fait vrai par jour, la qualité qu’il montre, et 17 secondes pour la ressentir.',
+        isNew: true,
+    },
+    {
         view: 'voieControle', stage: 'action', group: 'Pratiques', emoji: '🧘',
         label: 'La Voie du Contrôle',
         purpose: 'Programme de maîtrise corporelle, séance après séance.',
