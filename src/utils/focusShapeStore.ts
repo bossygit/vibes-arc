@@ -1,86 +1,48 @@
-// ===================================================================
-// Focus 17/68 — Persistance locale de la « forme » (faces gravées,
-// ressentis post-séance, sujets récents, interruptions).
-// ===================================================================
-
+/** Focus 17/68 : le solide en cours et la pensée gardée, dans ce navigateur (les séances sont dans useFocusStore). */
 import type { PolyhedronId } from '@/data/focusPolyhedra';
-
-export type Feeling = 'better' | 'same' | 'worse';
-
-export interface FeelingEntry {
-    date: string; // ISO
-    feeling: Feeling;
-    shapeId: PolyhedronId;
-}
+import type { KeptThought } from '@/utils/focus/focusSession';
 
 export interface FocusShapeData {
-    /** shapeId -> indices des faces gravées (ordre de gravure) */
+    /** Solide choisi */
+    selected: PolyhedronId;
+    /** shapeId -> faces gravées, dans l'ordre */
     shapes: Record<string, number[]>;
-    /** shapeId -> date ISO de dernière complétion (null si jamais) */
-    shapeCompletedAt: Record<string, string | null>;
-    feelings: FeelingEntry[];
-    subjects: string[];
-    /** date YYYY-MM-DD -> nombre d'interruptions (reset) */
-    resets: Record<string, number>;
-    /** total de séances de 68s complétées */
-    sessions: number;
+    /** shapeId -> paliers de 17 s déjà tenus sur la face en cours (0 à 3) */
+    quarters: Record<string, number>;
+    /** shapeId -> nombre de fois où il a été terminé */
+    completions: Record<string, number>;
+    /** Pensée choisie pour plusieurs jours */
+    kept: KeptThought | null;
 }
 
 const STORAGE_KEY = 'vibes-arc-focus-shapes-v1';
 
-export function emptyFocusShapeData(): FocusShapeData {
-    return {
-        shapes: {},
-        shapeCompletedAt: {},
-        feelings: [],
-        subjects: [],
-        resets: {},
-        sessions: 0,
-    };
-}
-
 export function loadFocusShapeData(): FocusShapeData {
+    let parsed: Record<string, unknown> = {};
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return emptyFocusShapeData();
-        const parsed = JSON.parse(raw);
-        return {
-            shapes: parsed.shapes ?? {},
-            shapeCompletedAt: parsed.shapeCompletedAt ?? {},
-            feelings: Array.isArray(parsed.feelings) ? parsed.feelings : [],
-            subjects: Array.isArray(parsed.subjects) ? parsed.subjects : [],
-            resets: parsed.resets ?? {},
-            sessions: typeof parsed.sessions === 'number' ? parsed.sessions : 0,
-        };
+        parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') ?? {};
     } catch {
-        return emptyFocusShapeData();
+        // Données illisibles : on repart d'un solide vide
     }
+    const shapes = (parsed.shapes ?? {}) as Record<string, number[]>;
+    // Avant décembre 2026, seule la date du dernier solide terminé était gardée.
+    const finishedAt = (parsed.shapeCompletedAt ?? {}) as Record<string, string | null>;
+    const completions = (parsed.completions ??
+        Object.fromEntries(Object.entries(finishedAt).filter(([, date]) => date).map(([id]) => [id, 1]))) as Record<string, number>;
+    const started = Object.keys(shapes).find((id) => shapes[id]?.length > 0);
+    return {
+        selected: (parsed.selected ?? started ?? 'tetrahedron') as PolyhedronId,
+        shapes,
+        quarters: (parsed.quarters ?? {}) as Record<string, number>,
+        completions,
+        kept: (parsed.kept ?? null) as KeptThought | null,
+    };
 }
 
 export function saveFocusShapeData(data: FocusShapeData): void {
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {
-        // Stockage plein ou indisponible — silencieux
+        // Stockage plein ou indisponible
     }
-}
-
-export function todayKey(): string {
-    return new Date().toISOString().slice(0, 10);
-}
-
-export function resetsToday(data: FocusShapeData): number {
-    return data.resets[todayKey()] ?? 0;
-}
-
-/** Bilan 7 jours : séances complétées par ressenti. */
-export function feelingsLast7Days(
-    data: FocusShapeData
-): { better: number; same: number; worse: number } {
-    const since = Date.now() - 7 * 86400000;
-    const out = { better: 0, same: 0, worse: 0 };
-    for (const f of data.feelings) {
-        if (new Date(f.date).getTime() >= since) out[f.feeling]++;
-    }
-    return out;
 }

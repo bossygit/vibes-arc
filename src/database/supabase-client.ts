@@ -920,70 +920,31 @@ class SupabaseDatabaseClient {
     }
 
     // ===== FOCUS 17/68 (focus_holds) =====
+    // Lignes brutes (snake_case) : la conversion vit dans utils/focus/focusSession.ts.
 
-    async saveFocusHold(
-      durationSeconds: number,
-      intentionLabel: string | null,
-      milestoneReached: number,
-      startedAt?: string
-    ): Promise<boolean> {
+    /** `hasDetails` : la migration 20261227_focus_feelings (texte, émotions) est appliquée. */
+    async getFocusHoldRows(): Promise<{ rows: Record<string, unknown>[]; hasDetails: boolean }> {
+      const base = 'id, intention_label, started_at, duration_seconds, milestone_reached';
+      try {
+        const rows = await this.selectAllOwnRows('focus_holds', `${base}, written_text, before_level, after_level`);
+        return { rows, hasDetails: true };
+      } catch (error) {
+        const code = (error as { code?: string } | null)?.code;
+        if (code !== '42703' && code !== 'PGRST204') throw error;
+        return { rows: await this.selectAllOwnRows('focus_holds', base), hasDetails: false };
+      }
+    }
+
+    async upsertFocusHoldRows(rows: Record<string, unknown>[]): Promise<void> {
+      if (rows.length === 0) return;
       const user = await this.getCurrentUser();
-      if (!user) return false;
+      if (!user) throw new Error('Utilisateur non authentifié');
 
       const { error } = await this.supabase
         .from('focus_holds')
-        .insert({
-          user_id: user.id,
-          intention_label: intentionLabel,
-          started_at: startedAt ?? new Date().toISOString(),
-          duration_seconds: durationSeconds,
-          milestone_reached: milestoneReached,
-        });
+        .upsert(rows.map((row) => ({ ...row, user_id: user.id })), { onConflict: 'id' });
 
-      if (error) {
-        console.warn('Erreur sauvegarde focus_hold:', error.message);
-        return false;
-      }
-      return true;
-    }
-
-    async getFocusHolds(limit: number = 20): Promise<any[]> {
-      const user = await this.getCurrentUser();
-      if (!user) return [];
-
-      const { data, error } = await this.supabase
-        .from('focus_holds')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('started_at', { ascending: false })
-        .limit(limit);
-
-      if (error) {
-        console.warn('Erreur chargement focus_holds:', error.message);
-        return [];
-      }
-      return data ?? [];
-    }
-
-    async getFocusAggregates(daysBack: number = 90): Promise<any[]> {
-      const user = await this.getCurrentUser();
-      if (!user) return [];
-
-      const since = new Date();
-      since.setDate(since.getDate() - daysBack);
-
-      const { data, error } = await this.supabase
-        .from('focus_holds')
-        .select('*')
-        .eq('user_id', user.id)
-        .gte('started_at', since.toISOString())
-        .order('started_at', { ascending: false });
-
-      if (error) {
-        console.warn('Erreur chargement focus aggregates:', error.message);
-        return [];
-      }
-      return data ?? [];
+      if (error) throw error;
     }
 
     // ============================================================

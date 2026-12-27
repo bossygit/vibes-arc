@@ -203,6 +203,7 @@ export default function PolyhedronVisual({
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerUp}
+                overflow="visible"
                 style={{
                     touchAction: interactive ? 'none' : undefined,
                     cursor: interactive

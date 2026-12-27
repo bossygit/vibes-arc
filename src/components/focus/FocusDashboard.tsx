@@ -1,255 +1,95 @@
-import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import { BarChart3, Calendar, Flame, Trophy, TrendingUp } from 'lucide-react';
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  BarChart as ReBarChart,
-  Bar,
-} from 'recharts';
-import SupabaseDatabaseClient from '@/database/supabase-client';
-import { computeFocusStats, MILESTONES } from '@/utils/focusStatsUtils';
-import type { FocusStats, FocusHoldRecord } from '@/utils/focusStatsUtils';
+/** Bilan Focus 17/68 : ce que la pratique change, plutôt qu'un record de secondes. */
+import React, { useState } from 'react';
+import { format, parseISO } from 'date-fns';
+import { fr } from 'date-fns/locale';
+import { feelingLabel, type FocusSession, type FocusSummary } from '@/utils/focus/focusSession';
 
-// ─── Carte stat ────────────────────────────────────────────────────
+const duration = (seconds: number): string => {
+    const total = Math.round(seconds);
+    const min = Math.floor(total / 60);
+    const sec = total % 60;
+    return min === 0 ? `${sec} s` : `${min} min${sec ? ` ${String(sec).padStart(2, '0')}` : ''}`;
+};
 
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  sub,
-  color = 'indigo',
-}: {
-  icon: React.FC<{ className?: string }>;
-  label: string;
-  value: string;
-  sub?: string;
-  color?: string;
-}) {
-  const colorMap: Record<string, string> = {
-    indigo: 'bg-indigo-50 text-indigo-600',
-    amber: 'bg-amber-50 text-amber-600',
-    emerald: 'bg-emerald-50 text-emerald-600',
-    rose: 'bg-rose-50 text-rose-600',
-  };
-  return (
-    <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-start gap-3">
-      <div className={`p-2 rounded-lg ${colorMap[color] || colorMap.indigo}`}>
-        <Icon className="w-5 h-5" />
-      </div>
-      <div>
-        <p className="text-xs text-slate-500 uppercase tracking-wider">{label}</p>
-        <p className="text-lg font-bold text-slate-800">{value}</p>
-        {sub && <p className="text-xs text-slate-400 mt-0.5">{sub}</p>}
-      </div>
-    </div>
-  );
+const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
+
+const shade = (tiers: number): string => (tiers === 0 ? 'bg-slate-100' : tiers < 4 ? 'bg-violet-300' : tiers < 12 ? 'bg-violet-500' : 'bg-violet-700');
+
+interface FocusDashboardProps {
+    sessions: FocusSession[];
+    summary: FocusSummary;
+    onPick: (thought: string) => void;
 }
 
-// ─── Graphique de tendance 30 jours ────────────────────────────────
+const FocusDashboard: React.FC<FocusDashboardProps> = ({ sessions, summary, onPick }) => {
+    const [shown, setShown] = useState(5);
+    const held = sessions.filter((s) => s.milestoneReached > 0);
+    const { week, rated, lifting } = summary;
 
-function TrendChart({ data }: { data: { date: string; max: number }[] }) {
-  if (data.length === 0) return null;
-  const chartData = data.map((d) => ({
-    date: d.date.slice(5), // MM-DD
-    max: Math.round(d.max * 10) / 10,
-  }));
-  return (
-    <div className="bg-white rounded-xl border border-slate-200 p-4">
-      <h4 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
-        <TrendingUp className="w-4 h-4 text-indigo-500" />
-        Record quotidien — 30 derniers jours
-      </h4>
-      <div className="h-48">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-            <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke="#94a3b8" interval="preserveStartEnd" />
-            <YAxis tick={{ fontSize: 10 }} stroke="#94a3b8" domain={[0, 'dataMax + 5']} />
-            <Tooltip
-              contentStyle={{ fontSize: 12, borderRadius: 8 }}
-              formatter={(value: number) => [`${value}s`, 'Record']}
-            />
-            <Line
-              type="monotone"
-              dataKey="max"
-              stroke="#6366f1"
-              strokeWidth={2}
-              dot={{ r: 3, fill: '#6366f1' }}
-              activeDot={{ r: 5 }}
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
-}
-
-// ─── Distribution des paliers ──────────────────────────────────────
-
-function TierDistribution({ dist }: { dist: Record<number, number> }) {
-  const data = MILESTONES.map((ms, i) => ({
-    name: `${ms}s`,
-    count: dist[i + 1] || 0,
-  }));
-  // Add "sous 17s" as tier 0
-  data.unshift({ name: '<17s', count: dist[0] || 0 });
-
-  return (
-    <div className="bg-white rounded-xl border border-slate-200 p-4">
-      <h4 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
-        <BarChart3 className="w-4 h-4 text-indigo-500" />
-        Distribution des paliers
-      </h4>
-      <div className="h-40">
-        <ResponsiveContainer width="100%" height="100%">
-          <ReBarChart data={data}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-            <XAxis dataKey="name" tick={{ fontSize: 10 }} stroke="#94a3b8" />
-            <YAxis tick={{ fontSize: 10 }} stroke="#94a3b8" allowDecimals={false} />
-            <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-            <Bar dataKey="count" fill="#818cf8" radius={[4, 4, 0, 0]} />
-          </ReBarChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
-}
-
-// ─── Weekly summary ────────────────────────────────────────────────
-
-function WeeklySummary({ trend }: { trend: FocusStats['weeklyTrend'] }) {
-  if (trend.length === 0) return null;
-  return (
-    <div className="bg-white rounded-xl border border-slate-200 p-4">
-      <h4 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
-        <Calendar className="w-4 h-4 text-indigo-500" />
-        7 derniers jours
-      </h4>
-      <div className="space-y-2">
-        {trend.map((day) => (
-          <div key={day.date} className="flex items-center gap-3 text-sm">
-            <span className="w-20 text-slate-500 font-mono text-xs">
-              {new Date(day.date).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })}
-            </span>
-            <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
-              <motion.div
-                className="h-full bg-indigo-400 rounded-full"
-                initial={{ width: 0 }}
-                animate={{ width: `${Math.min(100, (day.maxSeconds / 68) * 100)}%` }}
-                transition={{ duration: 0.5, delay: 0.1 }}
-              />
+    return (
+        <section className="card space-y-7" aria-labelledby="focus-bilan">
+            <div>
+                <h2 id="focus-bilan" className="text-lg font-semibold text-slate-900">Ce que ça change</h2>
+                <p className="text-slate-700 mt-1">
+                    {week.sessions > 0
+                        ? `Ces 7 derniers jours : ${plural(week.sessions, 'séance')}, ${duration(week.seconds)} d’écriture positive.`
+                        : `Pas de séance ces 7 derniers jours. Tes ${plural(summary.total, 'séance')} restent acquises, 17 secondes suffisent pour reprendre.`}
+                    {rated.sessions > 0 && ` Tu as fini plus haut ${rated.lifted} fois sur ${rated.sessions}.`}
+                </p>
             </div>
-            <span className="w-16 text-right font-mono text-xs text-slate-600">
-              {day.sessions}x · {Math.round(day.avgSeconds)}s
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
-// ─── Main dashboard ────────────────────────────────────────────────
+            <div>
+                <h3 className="text-sm font-semibold text-slate-800">{plural(summary.activeDays, 'jour')} de pratique sur 28</h3>
+                <div className="mt-2 grid grid-cols-[repeat(14,minmax(0,1fr))] sm:grid-cols-[repeat(28,minmax(0,1fr))] gap-1">
+                    {summary.days.map((d) => {
+                        const label = `${format(parseISO(d.date), 'd MMMM', { locale: fr })} : ${d.tiers === 0 ? 'pas de séance' : plural(d.tiers, 'palier')}`;
+                        return <span key={d.date} role="img" aria-label={label} title={label} className={`aspect-square rounded ${shade(d.tiers)}`} />;
+                    })}
+                </div>
+            </div>
 
-const FocusDashboard: React.FC = () => {
-  const [stats, setStats] = useState<FocusStats | null>(null);
-  const [loading, setLoading] = useState(true);
+            {lifting.length > 0 && (
+                <div>
+                    <h3 className="text-sm font-semibold text-slate-800">Les sujets qui te font monter</h3>
+                    <ul className="mt-2 divide-y divide-slate-200">
+                        {lifting.map((t) => (
+                            <li key={t.thought} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+                                <span className="w-full sm:w-auto sm:flex-1 min-w-0 text-slate-800">{t.thought}</span>
+                                <span className="flex-1 sm:flex-none text-sm text-slate-600 whitespace-nowrap">+{t.averageSteps.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} cran{t.averageSteps >= 2 ? 's' : ''}</span>
+                                <button onClick={() => onPick(t.thought)} className="min-h-[2.75rem] px-3 rounded-lg text-sm font-medium text-violet-800 bg-violet-50 hover:bg-violet-100 transition-colors">Reprendre</button>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const db = SupabaseDatabaseClient.getInstance();
-        const data = await db.getFocusAggregates(90);
-        const records: FocusHoldRecord[] = data.map((r: any) => ({
-          id: r.id,
-          duration_seconds: r.duration_seconds,
-          intention_label: r.intention_label,
-          milestone_reached: r.milestone_reached,
-          started_at: r.started_at,
-        }));
-        setStats(computeFocusStats(records));
-      } catch {
-        setStats(null);
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="card max-w-2xl mx-auto text-center py-8 text-slate-400 text-sm">
-        Chargement des statistiques…
-      </div>
+            <div>
+                <h3 className="text-sm font-semibold text-slate-800">Tes séances</h3>
+                <ul className="mt-2 divide-y divide-slate-200">
+                    {held.slice(0, shown).map((s) => {
+                        const from = feelingLabel(s.before);
+                        const to = feelingLabel(s.after);
+                        return (
+                            <li key={s.id} className="py-3">
+                                <p className="text-slate-800">{s.thought || 'Sans sujet'}</p>
+                                <p className="text-sm text-slate-600 mt-0.5">
+                                    {format(new Date(s.startedAt), 'd MMMM à HH:mm', { locale: fr })}, {Math.round(s.seconds)} s
+                                    {from && to && `, de « ${from} » à « ${to} »`}
+                                </p>
+                                {s.text && (
+                                    <details className="mt-1">
+                                        <summary className="cursor-pointer text-sm font-medium text-violet-800 py-1">Relire</summary>
+                                        <p className="mt-1 whitespace-pre-wrap text-slate-700 bg-slate-50 rounded-lg p-3">{s.text}</p>
+                                    </details>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+                {held.length > shown && <button onClick={() => setShown((n) => n + 10)} className="btn-secondary mt-3">Voir plus</button>}
+            </div>
+        </section>
     );
-  }
-
-  if (!stats || stats.totalSessions === 0) {
-    return (
-      <div className="card max-w-2xl mx-auto text-center py-8 text-slate-400 text-sm">
-        Fais ta première séance pour voir tes statistiques ici.
-      </div>
-    );
-  }
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
-      className="space-y-4 max-w-2xl mx-auto"
-    >
-      <h3 className="text-lg font-semibold text-slate-800 flex items-center gap-2">
-        <TrendingUp className="w-5 h-5 text-indigo-500" />
-        Dashboard Focus
-      </h3>
-
-      {/* Cartes stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <StatCard
-          icon={BarChart3}
-          label="Sessions"
-          value={`${stats.totalSessions}`}
-          sub="total"
-          color="indigo"
-        />
-        <StatCard
-          icon={Trophy}
-          label="Record"
-          value={`${stats.allTimeBest.toFixed(1)}s`}
-          sub={stats.allTimeBestDate ? `le ${new Date(stats.allTimeBestDate).toLocaleDateString('fr-FR')}` : undefined}
-          color="amber"
-        />
-        <StatCard
-          icon={Flame}
-          label="Série"
-          value={`${stats.streak}j`}
-          sub="consécutifs"
-          color="rose"
-        />
-        <StatCard
-          icon={TrendingUp}
-          label="Moy. 7j"
-          value={`${Math.round(stats.recentAverage)}s`}
-          sub={`${stats.weeklyTrend.length} jours actifs`}
-          color="emerald"
-        />
-      </div>
-
-      {/* Graphiques */}
-      <TrendChart data={stats.last30Days} />
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <TierDistribution dist={stats.tierDistribution} />
-        <WeeklySummary trend={stats.weeklyTrend} />
-      </div>
-    </motion.div>
-  );
 };
 
 export default FocusDashboard;

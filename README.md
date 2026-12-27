@@ -69,6 +69,16 @@ Vibes Arc n'est pas une collection d'outils de développement personnel : c'est 
 - Sauvegarde locale + Supabase après la migration [`20261222_desire_symbols.sql`](supabase/migrations/20261222_desire_symbols.sql) ; sans elle, tout reste dans le navigateur
 - Code : `src/components/symbols/`, `src/utils/symbols/symbolModel.ts` (pur, testé par `npm run test:symbols`), `src/store/useSymbolStore.ts`
 
+### 🎯 Focus 17/68 (étape Action)
+- **La règle** : écrire quelque chose de positif, 17 ou 68 secondes, sans s'arrêter. Trois secondes sans lettre (ou l'onglet quitté) rompent l'élan : le chrono repart de zéro, le texte reste, et les paliers tenus d'affilée peuvent être gardés
+- **Avant** : l'émotion du moment (dix repères de l'échelle à 22 niveaux) et un sujet ; plus on est bas, plus les phrases proposées sont douces. Dès 17 s, la séance coche le signal du jour
+- **Contradictions** : « mais », « sauf que », « je n'y arrive pas »… déclenchent un petit signal, sans toucher au chrono
+- **Sujets faciles** (une plume, la mer…), sans enjeu, trois par jour ; et une **pensée gardée** plusieurs jours, reproposée à chaque visite (dans ce navigateur)
+- **Solide** : chaque palier de 17 s remplit un quart de face ; rien ne s'efface, un solide terminé recommence
+- **Bilan** : émotion avant et après, sujets qui font monter, 28 derniers jours, textes à relire
+- Sauvegarde locale + Supabase ; le texte et les émotions demandent la migration [`20261227_focus_feelings.sql`](supabase/migrations/20261227_focus_feelings.sql)
+- Code : `src/components/focus/`, `src/utils/focus/focusSession.ts` (pur, testé par `npm run test:focus`), `src/store/useFocusStore.ts`
+
 ### 🎓 Teachability Index (widget iOS)
 - **Volonté d'apprendre × volonté de changer**, notées de 0 à 10 directement sur l'écran d'accueil ; le score (0–100) est l'aire du rectangle dans le carré de 10 × 10
 - Petit (boutons − / +), moyen et grand (un appui par note ; le grand ajoute le levier du jour et 14 jours d'historique), et une jauge sur l'écran verrouillé

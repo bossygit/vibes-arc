@@ -21,6 +21,7 @@
     "test:daily-goal": "node scripts/test-daily-goal.mjs",
     "test:symbols": "node scripts/test-symbols.mjs",
     "test:cheque": "node scripts/test-cheque.mjs",
+    "test:focus": "node scripts/test-focus.mjs",
     "test:api": "node scripts/test-api-functions.mjs",
     "test:teachability": "node scripts/test-teachability.mjs",
     "verify:foods": "node scripts/verify-food-db.mjs"
