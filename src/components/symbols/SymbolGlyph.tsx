@@ -1,17 +1,7 @@
 /** Le symbole d'un désir, entouré de deux lignes ondulées (le « champ » : intention et émotion). */
 import React from 'react';
 import type { SymbolColor, SymbolGlyphData } from '@/types/desireSymbol';
-import { SYMBOL_SHAPES, colorOf, wavyRing } from '@/utils/symbols/symbolModel';
-
-const INNER_RING = wavyRing(70, 3.5, 14);
-const OUTER_RING = wavyRing(88, 4.5, 18);
-
-export function strokePath(points: number[]): string {
-    let d = '';
-    for (let i = 0; i < points.length; i += 2) d += `${i === 0 ? 'M' : 'L'}${points[i]} ${points[i + 1]}`;
-    // Un simple point reste visible grâce aux extrémités arrondies.
-    return points.length === 2 ? `${d}L${points[0]} ${points[1]}` : d;
-}
+import { FIELD_RINGS, SYMBOL_SHAPES, colorOf, strokePath } from '@/utils/symbols/symbolModel';
 
 interface SymbolGlyphProps {
     glyph: SymbolGlyphData;
@@ -47,8 +37,8 @@ const SymbolGlyph: React.FC<SymbolGlyphProps> = ({
         >
             {field && (
                 <g style={{ opacity: fieldOpacity, transition: 'opacity 2.5s ease' }}>
-                    <path d={INNER_RING} strokeWidth={1.6} opacity={0.75} className={alive ? 'symbol-field' : undefined} />
-                    <path d={OUTER_RING} strokeWidth={1.2} opacity={0.45} className={alive ? 'symbol-field symbol-field-outer' : undefined} />
+                    <path d={FIELD_RINGS[0].path} strokeWidth={FIELD_RINGS[0].width} opacity={FIELD_RINGS[0].opacity} className={alive ? 'symbol-field' : undefined} />
+                    <path d={FIELD_RINGS[1].path} strokeWidth={FIELD_RINGS[1].width} opacity={FIELD_RINGS[1].opacity} className={alive ? 'symbol-field symbol-field-outer' : undefined} />
                 </g>
             )}
             <g style={{ opacity: glyphOpacity, transition: 'opacity 2s ease' }}>

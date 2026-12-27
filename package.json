@@ -20,6 +20,7 @@
     "test:identity": "node scripts/test-identity.mjs",
     "test:daily-goal": "node scripts/test-daily-goal.mjs",
     "test:symbols": "node scripts/test-symbols.mjs",
+    "test:symbol-export": "node scripts/test-symbol-export.mjs",
     "test:cheque": "node scripts/test-cheque.mjs",
     "test:focus": "node scripts/test-focus.mjs",
     "test:segments": "node scripts/test-segments.mjs",

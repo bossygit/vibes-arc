@@ -1,8 +1,7 @@
 /** Dessin libre du symbole, au doigt, au stylet ou à la souris. */
 import React, { useRef, useState } from 'react';
 import { Eraser, Undo2 } from 'lucide-react';
-import { MAX_DRAWING_POINTS } from '@/utils/symbols/symbolModel';
-import { strokePath } from './SymbolGlyph';
+import { MAX_DRAWING_POINTS, strokePath } from '@/utils/symbols/symbolModel';
 
 const MIN_STEP = 1.2;
 

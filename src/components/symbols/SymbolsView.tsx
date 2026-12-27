@@ -3,7 +3,7 @@
  * l'émotion de le vivre, pour le retrouver dans la méditation « Tuning In to New Potentials ».
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { Download, Eye, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useSymbolStore } from '@/store/useSymbolStore';
 import type { Desire } from '@/types';
@@ -21,6 +21,7 @@ import {
 } from '@/utils/symbols/symbolModel';
 import { formatShortDate } from '@/components/arc/format';
 import { todayLocalISO } from '@/utils/dateUtils';
+import SymbolDownload from './SymbolDownload';
 import SymbolEditor from './SymbolEditor';
 import SymbolGlyph from './SymbolGlyph';
 import SymbolSession from './SymbolSession';
@@ -90,6 +91,7 @@ const SymbolCard: React.FC<{ desire: Desire; symbol: DesireSymbol; onEdit: () =>
     const removeSymbol = useSymbolStore((s) => s.removeSymbol);
     const [cycles, setCycles] = useState(CYCLE_OPTIONS[0]);
     const [confirming, setConfirming] = useState(false);
+    const [downloading, setDownloading] = useState(false);
     const stats = linkStats(symbol.id, sessions);
 
     return (
@@ -160,6 +162,11 @@ const SymbolCard: React.FC<{ desire: Desire; symbol: DesireSymbol; onEdit: () =>
                     <Eye className="w-4 h-4" aria-hidden /> Rappel de 15 s
                 </button>
             </div>
+
+            <button type="button" aria-expanded={downloading} aria-controls="telecharger-symbole" onClick={() => setDownloading((v) => !v)} className="mt-3 flex min-h-[2.75rem] w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium text-violet-800 hover:bg-violet-50 transition">
+                <Download className="w-4 h-4" aria-hidden /> {downloading ? 'Fermer le téléchargement' : 'Télécharger mon symbole'}
+            </button>
+            {downloading && <SymbolDownload symbol={symbol} title={desire.title} />}
         </section>
     );
 };

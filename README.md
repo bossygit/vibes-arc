@@ -65,6 +65,7 @@ Vibes Arc n'est pas une collection d'outils de développement personnel : c'est 
 - **Séance d'association (4, 6 ou 8 min)** : l'émotion monte d'abord, le symbole apparaît à son sommet, puis on le revoit les yeux fermés (cloche aux changements) — inspiré de Joe Dispenza, méditation *Tuning In to New Potentials*
 - **Le symbole seul** : chaque séance finit par une coupure, puis le symbole sans aide, noté de 0 à 10. C'est cette note (auto-évaluée) qui mesure la force du lien ; « Ancré » = 7 de moyenne sur les 3 dernières notes, après 5 jours de pratique
 - **Rappel de 15 s** : le symbole seul, à tout moment, avant une méditation par exemple
+- **Télécharger le symbole**, fond transparent, pour le poser sur une vidéo : PNG de 1080 px (blanc, couleur claire ou foncée, avec ou sans les cercles, trois niveaux de transparence) ou GIF de 600 px où les cercles respirent en boucle de 10 s. Tout est fabriqué dans le navigateur ; `src/utils/symbols/symbolExport.ts` et `gif.ts` (encodeur sans dépendance), testés par `npm run test:symbol-export`
 - Changer la **forme** crée un nouveau symbole (le suivi repart de zéro) ; changer la couleur, l'intention ou l'émotion le conserve
 - Sauvegarde locale + Supabase après la migration [`20261222_desire_symbols.sql`](supabase/migrations/20261222_desire_symbols.sql) ; sans elle, tout reste dans le navigateur
 - Code : `src/components/symbols/`, `src/utils/symbols/symbolModel.ts` (pur, testé par `npm run test:symbols`), `src/store/useSymbolStore.ts`

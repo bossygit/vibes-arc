@@ -87,6 +87,20 @@ export function wavyRing(radius: number, amplitude: number, waves: number, cente
     return `${d}Z`;
 }
 
+/** Les deux lignes du champ, dans le carré de 200 × 200 du symbole. */
+export const FIELD_RINGS = [
+    { path: wavyRing(70, 3.5, 14), width: 1.6, opacity: 0.75 },
+    { path: wavyRing(88, 4.5, 18), width: 1.2, opacity: 0.45 },
+];
+
+/** Un trait du dessin au doigt, en chemin SVG. */
+export function strokePath(points: number[]): string {
+    let d = '';
+    for (let i = 0; i < points.length; i += 2) d += `${i === 0 ? 'M' : 'L'}${points[i]} ${points[i + 1]}`;
+    // Un simple point reste visible grâce aux extrémités arrondies.
+    return points.length === 2 ? `${d}L${points[0]} ${points[1]}` : d;
+}
+
 // ── Déroulé d'une séance ──────────────────────────────────────────────────────
 
 /**
