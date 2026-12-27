@@ -11,8 +11,14 @@ private let appBaseURL = "https://app-opal-mu.vercel.app"
 private let linkDeviceEndpoint = "\(appBaseURL)/api/widgets/link-device"
 
 struct ContentView: View {
+    enum AppTab: Hashable { case today, segment, tools, notifications, coach, link }
+
+    @State private var tab: AppTab = .today
+    @Environment(\.scenePhase) private var scenePhase
+    private let router = SegmentRouter.shared
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             // ── Onglet Aujourd'hui ─────────────────────────────────────────
             NavigationStack {
                 TodayView()
@@ -20,6 +26,7 @@ struct ContentView: View {
             .tabItem {
                 Label("Aujourd'hui", systemImage: "checkmark.circle")
             }
+            .tag(AppTab.today)
 
             // ── Onglet Segment Intending ────────────────────────────────
             NavigationStack {
@@ -28,6 +35,7 @@ struct ContentView: View {
             .tabItem {
                 Label("Segment", systemImage: "arrow.right.circle")
             }
+            .tag(AppTab.segment)
 
             // ── Onglet Outils (Focus 17/68, Pivot, Focus Wheel) ──────────
             NavigationStack {
@@ -36,6 +44,7 @@ struct ContentView: View {
             .tabItem {
                 Label("Outils", systemImage: "square.grid.2x2")
             }
+            .tag(AppTab.tools)
 
             // ── Onglet Notifications coach ─────────────────────────────
             NavigationStack {
@@ -44,6 +53,7 @@ struct ContentView: View {
             .tabItem {
                 Label("Notifs", systemImage: "bell")
             }
+            .tag(AppTab.notifications)
 
             // ── Onglet Coach ───────────────────────────────────────────────
             NavigationStack {
@@ -52,6 +62,7 @@ struct ContentView: View {
             .tabItem {
                 Label("Coach", systemImage: "sparkles")
             }
+            .tag(AppTab.coach)
 
             // ── Onglet Liaison ─────────────────────────────────────────────
             NavigationStack {
@@ -60,6 +71,14 @@ struct ContentView: View {
             .tabItem {
                 Label("Liaison", systemImage: "link")
             }
+            .tag(AppTab.link)
+        }
+        // Une notification, une alarme ou un raccourci demande une intention : on va droit au moment.
+        .onChange(of: router.request, initial: true) { _, request in
+            if request != nil { tab = .segment }
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { Task { await SegmentOutbox.shared.flush() } }
         }
     }
 }

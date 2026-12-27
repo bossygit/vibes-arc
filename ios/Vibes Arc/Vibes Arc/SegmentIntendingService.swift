@@ -34,7 +34,7 @@ enum SegmentIntendingError: LocalizedError {
 
 // MARK: - Modèles
 
-struct SegmentDefinition: Identifiable, Hashable {
+nonisolated struct SegmentDefinition: Identifiable, Hashable, Sendable {
     let key: String
     let label: String
     let emoji: String
@@ -89,6 +89,14 @@ struct SaveSegmentEntryRequest: Encodable {
     let action: String
     let deviceId: String
     let entry: Entry
+}
+
+struct SaveSegmentOutcomeRequest: Encodable {
+    let mode: String
+    let action: String
+    let deviceId: String
+    let entryId: Int
+    let outcome: String
 }
 
 // MARK: - Service
@@ -219,6 +227,33 @@ actor SegmentIntendingService {
                 chosenIntention: chosenIntention,
                 emotionalSetpoint: emotionalSetpoint
             )
+        )
+        do {
+            req.httpBody = try encoder.encode(body)
+        } catch {
+            throw SegmentIntendingError.decoding(error.localizedDescription)
+        }
+
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await session.data(for: req)
+        } catch {
+            throw SegmentIntendingError.transport(error.localizedDescription)
+        }
+        guard let http = response as? HTTPURLResponse else { throw SegmentIntendingError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else { throw mapError(data: data, status: http.statusCode) }
+    }
+
+    // MARK: POST / — comment c'était
+
+    func saveOutcome(entryId: Int, outcome: String) async throws {
+        var req = makeRequest(method: "POST")
+        let body = SaveSegmentOutcomeRequest(
+            mode: "segment-intending",
+            action: "outcome",
+            deviceId: deviceId,
+            entryId: entryId,
+            outcome: outcome
         )
         do {
             req.httpBody = try encoder.encode(body)

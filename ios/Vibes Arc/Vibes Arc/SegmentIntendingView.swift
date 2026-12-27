@@ -2,368 +2,341 @@
 //  SegmentIntendingView.swift
 //  Vibes Arc
 //
-//  Jeu Segment Intending (Process #11 — Esther Hicks, Ask and It Is Given pp. 217-224).
-//  Définis le segment à venir → l'IA propose 3 intentions pré-pavées (gemma4 / Ollama Cloud)
-//  → choisis → enregistre. L'historique affine les prochaines propositions.
+//  Segment Intending (Process #11 — Esther Hicks, Ask and It Is Given).
+//  Avant un moment de la journée, décider comment on veut le vivre, en une phrase.
 //
 
 import SwiftUI
 
 struct SegmentIntendingView: View {
-    private static let segments: [SegmentDefinition] = [
-        SegmentDefinition(key: "wake", label: "Réveil au lit", emoji: "🛏️"),
-        SegmentDefinition(key: "morning_prep", label: "Préparation matinale", emoji: "🚿"),
-        SegmentDefinition(key: "breakfast", label: "Repas / Petit-déjeuner", emoji: "🥣"),
-        SegmentDefinition(key: "phone_call", label: "Appel téléphonique", emoji: "📞"),
-        SegmentDefinition(key: "commute", label: "Trajet / Déplacement", emoji: "🚗"),
-        SegmentDefinition(key: "work_arrival", label: "Arrivée au travail", emoji: "🏢"),
-        SegmentDefinition(key: "deep_work", label: "Travail profond", emoji: "🧠"),
-        SegmentDefinition(key: "meeting", label: "Réunion / Rendez-vous", emoji: "🤝"),
-        SegmentDefinition(key: "money", label: "Négociation / Argent", emoji: "💰"),
-        SegmentDefinition(key: "return_home", label: "Retour à la maison", emoji: "🏠"),
-        SegmentDefinition(key: "evening", label: "Soirée", emoji: "🌙"),
-        SegmentDefinition(key: "sleep", label: "Coucher / Sommeil", emoji: "😴"),
-    ]
+    private let store = SegmentMomentStore.shared
+    private let outbox = SegmentOutbox.shared
+    private let router = SegmentRouter.shared
 
-    @State private var selectedSegment = segments[1]
+    @State private var key = "work_arrival"
     @State private var customLabel = ""
-    @State private var context = ""
-    @State private var setpoint: Int? = nil
+    @State private var feeling: String?
+    @State private var intention = ""
+    @State private var isSaving = false
+    @State private var saved: (text: String, sent: Bool)?
 
-    @State private var intentions: [String] = []
-    @State private var selectedIntention: String? = nil
-    @State private var isGenerating = false
-    @State private var errorMessage: String? = nil
-    @State private var savedMessage: String? = nil
+    @State private var context = ""
+    @State private var ideas: [String] = []
+    @State private var isAsking = false
+    @State private var askError: String?
 
     @State private var history: [SegmentIntendingEntry] = []
-    @State private var isLoadingHistory = true
+    @State private var historyError: String?
+    @State private var outcomeError: String?
 
-    private var gateOk: Bool { setpoint == nil || setpoint! <= 11 }
+    @FocusState private var isWriting: Bool
 
-    private var segmentLabel: String {
-        selectedSegment.key == "custom"
-            ? (customLabel.trimmingCharacters(in: .whitespaces).isEmpty ? "Segment personnalisé" : customLabel.trimmingCharacters(in: .whitespaces))
-            : selectedSegment.label
+    private static let outcomes = ["Mieux que prévu", "Comme voulu", "Autrement"]
+
+    private var label: String {
+        if key == "custom" { return customLabel.trimmingCharacters(in: .whitespaces) }
+        return SegmentCatalog.all.first { $0.key == key }?.label ?? key
     }
 
+    private var phrase: String { intention.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     var body: some View {
-        List {
-            // ── Intro ──
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Segment Intending")
-                            .font(.headline)
-                        Spacer()
-                        Text("Process #11")
-                            .font(.caption2.bold())
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Color.purple.opacity(0.15))
-                            .foregroundStyle(.purple)
-                            .clipShape(Capsule())
-                    }
-                    Text("Pré-pave la vibration du segment que tu t'apprêtes à vivre, avant d'y entrer. Une intention au présent, avec attente : « Voilà ce que je veux pour ce moment. Je le veux et je l'attends. »")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 4)
-            }
-
-            // ── 1. Gate émotionnel ──
-            Section {
-                Picker("Set-point émotionnel (1-22)", selection: $setpoint) {
-                    Text("Non renseigné").tag(Int?.none)
-                    ForEach(1...22, id: \.self) { n in
-                        Text("\(n) — \(Self.setpointLabel(n))").tag(Int?.some(n))
-                    }
-                }
-                if let setpoint, !gateOk {
-                    Label("Résistance — pivote d'abord, puis reviens. Intentionner depuis un état bas pré-pave la même vibration.", systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
-            } header: {
-                Text("1. Ton set-point émotionnel")
-            } footer: {
-                Text("Le processus est le plus puissant entre (4) Attente positive et (11) Accablement.")
-            }
-
-            // ── 2. Segment ──
-            Section {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                    ForEach(Self.segments) { segment in
-                        Button {
-                            selectedSegment = segment
-                            intentions = []
-                            selectedIntention = nil
-                        } label: {
-                            Text("\(segment.emoji) \(segment.label)")
-                                .font(.caption)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.vertical, 8)
-                                .padding(.horizontal, 10)
-                                .background(selectedSegment == segment ? Color.purple.opacity(0.18) : Color(.secondarySystemBackground))
-                                .foregroundStyle(selectedSegment == segment ? .purple : .primary)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 10)
-                                        .stroke(selectedSegment == segment ? Color.purple : .clear, lineWidth: 1.5)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    Button {
-                        selectedSegment = SegmentDefinition(key: "custom", label: "Segment personnalisé", emoji: "✨")
-                        intentions = []
-                        selectedIntention = nil
-                    } label: {
-                        Text("✨ Personnalisé")
-                            .font(.caption)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 8)
-                            .padding(.horizontal, 10)
-                            .background(selectedSegment.key == "custom" ? Color.purple.opacity(0.18) : Color(.secondarySystemBackground))
-                            .foregroundStyle(selectedSegment.key == "custom" ? .purple : .primary)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10)
-                                    .stroke(selectedSegment.key == "custom" ? Color.purple : .clear, lineWidth: 1.5)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                if selectedSegment.key == "custom" {
-                    TextField("Nomme ton segment…", text: $customLabel)
-                        .textFieldStyle(.roundedBorder)
-                }
-
-                TextField("Que se passe-t-il ? Qu'est-ce qui pourrait dérailler ?", text: $context, axis: .vertical)
-                    .lineLimit(2...4)
-                    .textFieldStyle(.roundedBorder)
-            } header: {
-                Text("2. Quel est ton prochain segment ?")
-            } footer: {
-                Text("Un segment change dès que tes intentions changent : téléphone, véhicule, entrée dans une pièce, repas, coucher…")
-            }
-
-            // ── 3. Génération IA ──
-            Section {
-                Button {
-                    Task { await generateIntentions() }
-                } label: {
-                    HStack {
-                        if isGenerating {
-                            ProgressView()
-                        } else {
-                            Image(systemName: "sparkles")
-                        }
-                        Text(isGenerating ? "Abraham réfléchit…" : "Générer mes intentions")
-                            .fontWeight(.semibold)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .disabled(isGenerating || (selectedSegment.key == "custom" && customLabel.trimmingCharacters(in: .whitespaces).isEmpty))
-
-                if let errorMessage {
-                    Label(errorMessage, systemImage: "exclamationmark.circle")
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
-
-                if !intentions.isEmpty {
-                    ForEach(Array(intentions.enumerated()), id: \.offset) { index, intention in
-                        Button {
-                            selectedIntention = intention
-                        } label: {
-                            HStack(alignment: .top, spacing: 8) {
-                                Text("#\(index + 1)")
-                                    .font(.caption.bold())
-                                    .foregroundStyle(.purple)
-                                Text(intention)
-                                    .font(.subheadline)
-                                    .multilineTextAlignment(.leading)
-                                Spacer()
-                                if selectedIntention == intention {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(.pink)
-                                }
-                            }
-                            .padding(.vertical, 4)
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    if let selectedIntention {
-                        Button {
-                            Task { await save(selectedIntention) }
-                        } label: {
-                            Label("Prendre cette intention", systemImage: "checkmark.seal.fill")
-                                .fontWeight(.semibold)
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.green)
-                    }
-                }
-
-                if let savedMessage {
-                    Label(savedMessage, systemImage: "checkmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.green)
-                }
-            } header: {
-                Text("3. Intentions pré-pavées")
-            } footer: {
-                Text("Choisis celle qui te fait le plus de bien en la lisant — le ressenti est le point d'attraction. Modèle : gemma4 · Ollama Cloud.")
-            }
-
-            // ── 4. Historique ──
-            Section {
-                if isLoadingHistory {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                        Spacer()
-                    }
-                } else if history.isEmpty {
-                    Text("Aucune entrée pour l'instant. Pré-pave ton premier segment !")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+        ScrollViewReader { proxy in
+            List {
+                if let saved {
+                    savedSection(saved).id("top")
                 } else {
-                    ForEach(history) { entry in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("\(Self.emoji(for: entry.segmentKey)) \(entry.segmentLabel)")
-                                    .font(.subheadline.bold())
-                                Spacer()
-                                Text(entry.date)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                            if let context = entry.context {
-                                Text("« \(context) »")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            if let chosen = entry.chosenIntention {
-                                Text("Intention : \(chosen)")
-                                    .font(.caption)
-                                    .foregroundStyle(.pink)
-                            }
-                            if let outcome = entry.outcome {
-                                Label(outcome, systemImage: "checkmark.circle")
-                                    .font(.caption)
-                                    .foregroundStyle(.green)
-                            }
-                        }
-                        .padding(.vertical, 2)
-                    }
+                    composer.id("top")
+                    aids
                 }
-            } header: {
-                Text("Historique des segments pré-pavés")
-            } footer: {
-                Text("Chaque entrée enregistrée affine les prochaines intentions du modèle.")
+                reminders
+                past
+            }
+            .onChange(of: router.request, initial: true) { _, request in
+                guard let request else { return }
+                open(request)
+                router.request = nil
+                withAnimation { proxy.scrollTo("top", anchor: .top) }
             }
         }
         .navigationTitle("Segment Intending")
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-            await refreshHistory()
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("OK") { isWriting = false }
+            }
+        }
+        .refreshable { await refresh() }
+        .task { await refresh() }
+    }
+
+    // MARK: - Poser une intention
+
+    private var composer: some View {
+        Section {
+            Picker("Moment", selection: $key) {
+                ForEach(SegmentCatalog.all) { Text($0.label).tag($0.key) }
+                Text("Un autre moment").tag("custom")
+            }
+            .onChange(of: key) { old, _ in
+                // On ne remplace que la phrase proposée, jamais ce qui a été écrit.
+                if let feeling, intention == SegmentCatalog.draft(key: old, feeling: feeling) {
+                    intention = SegmentCatalog.draft(key: key, feeling: feeling)
+                }
+                ideas = []
+            }
+            if key == "custom" {
+                TextField("Un appel, une visite, un trajet", text: $customLabel)
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Comment veux-tu le vivre\u{00A0}?").font(.headline)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+                    ForEach(SegmentCatalog.feelings, id: \.self) { item in
+                        Button { choose(item) } label: {
+                            Text(SegmentCatalog.capitalized(item))
+                                .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .foregroundStyle(feeling == item ? Color.white : Color.primary)
+                                .background(feeling == item ? Color.purple : Color(.tertiarySystemFill), in: .rect(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(feeling == item ? .isSelected : [])
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+
+            TextField("Une phrase au présent, avec tes mots", text: $intention, axis: .vertical)
+                .font(.title3)
+                .lineLimit(2...5)
+                .focused($isWriting)
+
+            Button {
+                Task { await save() }
+            } label: {
+                Text(isSaving ? "J’enregistre…" : "C’est mon intention")
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.purple)
+            .disabled(isSaving || phrase.isEmpty || label.isEmpty)
+        }
+    }
+
+    private var aids: some View {
+        Section {
+            DisclosureGroup("C’est difficile en ce moment") {
+                Text("Quand c’est lourd, commence par t’alléger. Écris du positif 17 secondes sur un sujet facile, comme la mer ou une chanson que tu aimes, puis reviens ici.")
+                    .foregroundStyle(.secondary)
+                NavigationLink("Ouvrir Focus 17/68") { FocusHoldView() }
+            }
+            DisclosureGroup("Demander des idées à l’IA") {
+                TextField("Que va-t-il se passer\u{00A0}? (facultatif)", text: $context, axis: .vertical)
+                Button {
+                    Task { await ask() }
+                } label: {
+                    HStack {
+                        Text(isAsking ? "Je cherche…" : ideas.isEmpty ? "Trois idées" : "Trois autres idées")
+                        if isAsking { Spacer(); ProgressView() }
+                    }
+                }
+                .disabled(isAsking || label.isEmpty)
+                if let askError {
+                    Text(askError).font(.callout).foregroundStyle(.red)
+                }
+                ForEach(ideas, id: \.self) { idea in
+                    Button { intention = idea } label: {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(idea).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
+                            Spacer()
+                            if intention == idea { Image(systemName: "checkmark").foregroundStyle(.purple) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func savedSection(_ saved: (text: String, sent: Bool)) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 12) {
+                Label(label, systemImage: "checkmark").foregroundStyle(.purple).fontWeight(.medium)
+                Text(saved.text).font(.title2.bold())
+                Text("Lis-la une fois, lentement, et ressens-la. Ensuite, vis ton moment.").foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 6)
+            Button("Préparer un autre moment") { reset() }
+        } footer: {
+            if !saved.sent {
+                Text("Elle est gardée sur ton iPhone et sera envoyée à la prochaine ouverture de l’app avec du réseau.")
+            }
+        }
+    }
+
+    // MARK: - Rappels
+
+    private var reminders: some View {
+        Section {
+            ForEach(store.moments.filter(\.isOn)) { moment in
+                Button {
+                    open(SegmentRequest(key: moment.key, label: moment.label))
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(moment.label).foregroundStyle(Color.primary)
+                        Text(store.summary(of: moment)).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            NavigationLink(store.moments.isEmpty ? "Choisir mes moments" : "Régler mes moments") {
+                SegmentMomentsView()
+            }
+        } header: {
+            Text("Mes rappels")
+        } footer: {
+            if store.moments.isEmpty {
+                Text("Ton iPhone peut te demander une intention quand tu arrives au travail, quand tu rentres chez toi, ou à l’heure de ton choix.")
+            }
+        }
+    }
+
+    // MARK: - Les moments passés
+
+    @ViewBuilder
+    private var past: some View {
+        if !outbox.pending.isEmpty {
+            Section {
+                ForEach(outbox.pending) { item in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.label).font(.subheadline).foregroundStyle(.secondary)
+                        Text(item.intention)
+                    }
+                }
+                Button("Envoyer maintenant") { Task { await outbox.flush(); await refresh() } }
+            } header: {
+                Text("En attente d’envoi")
+            } footer: {
+                if let error = outbox.lastError { Text(error) }
+            }
+        }
+
+        Section {
+            if let historyError {
+                Text(historyError).foregroundStyle(.secondary)
+            }
+            ForEach(history.prefix(12)) { entry in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(Self.day(entry.createdAt)), \(entry.segmentLabel)").font(.subheadline).foregroundStyle(.secondary)
+                    Text(entry.chosenIntention ?? "Sans intention notée")
+                    if let outcome = entry.outcome {
+                        Text(outcome).font(.subheadline.weight(.medium)).foregroundStyle(.purple)
+                    } else if Self.isRecent(entry.createdAt) {
+                        Menu("Comment c’était\u{00A0}?") {
+                            ForEach(Self.outcomes, id: \.self) { outcome in
+                                Button(outcome) { Task { await rate(entry, outcome) } }
+                            }
+                        }
+                        .font(.subheadline)
+                        .frame(minHeight: 36)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        } header: {
+            if !history.isEmpty || historyError != nil { Text("Mes derniers moments") }
+        } footer: {
+            if let outcomeError { Text(outcomeError).foregroundStyle(.red) }
         }
     }
 
     // MARK: - Actions
 
-    private func generateIntentions() async {
-        errorMessage = nil
-        savedMessage = nil
-        selectedIntention = nil
-        intentions = []
-        isGenerating = true
-        defer { isGenerating = false }
+    private func open(_ request: SegmentRequest) {
+        let known = SegmentCatalog.all.contains { $0.key == request.key }
+        saved = nil
+        feeling = nil
+        intention = ""
+        ideas = []
+        key = known ? request.key : "custom"
+        customLabel = known ? "" : request.label
+    }
+
+    private func reset() {
+        saved = nil
+        feeling = nil
+        intention = ""
+        ideas = []
+        context = ""
+    }
+
+    private func choose(_ item: String) {
+        let isDraft = feeling.map { intention == SegmentCatalog.draft(key: key, feeling: $0) } ?? false
+        if phrase.isEmpty || isDraft { intention = SegmentCatalog.draft(key: key, feeling: item) }
+        feeling = item
+    }
+
+    private func save() async {
+        isWriting = false
+        isSaving = true
+        let text = phrase
+        let sent = await outbox.send(key: key, label: label, intention: text, intentions: ideas, context: context.isEmpty ? nil : context)
+        isSaving = false
+        saved = (text, sent)
+        await refresh()
+    }
+
+    private func ask() async {
+        isAsking = true
+        askError = nil
+        defer { isAsking = false }
         do {
-            intentions = try await SegmentIntendingService.shared.proposeIntentions(
-                segmentKey: selectedSegment.key,
-                segmentLabel: segmentLabel,
-                context: context,
-                emotionalSetpoint: setpoint
+            ideas = try await SegmentIntendingService.shared.proposeIntentions(
+                segmentKey: key, segmentLabel: label, context: context, emotionalSetpoint: nil
             )
-        } catch let error as SegmentIntendingError {
-            errorMessage = error.errorDescription
         } catch {
-            errorMessage = error.localizedDescription
+            askError = "L’IA ne répond pas. Tu peux écrire ta phrase toi-même, ou réessayer."
         }
     }
 
-    private func save(_ intention: String) async {
-        errorMessage = nil
+    private func rate(_ entry: SegmentIntendingEntry, _ outcome: String) async {
+        outcomeError = nil
         do {
-            try await SegmentIntendingService.shared.saveEntry(
-                segmentKey: selectedSegment.key,
-                segmentLabel: segmentLabel,
-                context: context,
-                intentions: intentions,
-                chosenIntention: intention,
-                emotionalSetpoint: setpoint
-            )
-            savedMessage = "Intention enregistrée : « \(intention) » — le chemin est pré-pavé."
-            intentions = []
-            selectedIntention = nil
-            context = ""
-            setpoint = nil
-            await refreshHistory()
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
-            savedMessage = nil
-        } catch let error as SegmentIntendingError {
-            errorMessage = error.errorDescription
+            try await SegmentIntendingService.shared.saveOutcome(entryId: entry.id, outcome: outcome)
+            await refresh()
         } catch {
-            errorMessage = error.localizedDescription
+            outcomeError = "Pas enregistré. Vérifie ta connexion et réessaie."
         }
     }
 
-    private func refreshHistory() async {
-        isLoadingHistory = true
-        defer { isLoadingHistory = false }
+    private func refresh() async {
         do {
             history = try await SegmentIntendingService.shared.loadHistory()
+            historyError = nil
         } catch {
-            errorMessage = error.localizedDescription
+            // Vue quittée ou rafraîchissement interrompu : rien à signaler
+            if !Task.isCancelled { historyError = error.localizedDescription }
         }
     }
 
-    // MARK: - Helpers
+    // MARK: - Dates
 
-    private static func setpointLabel(_ n: Int) -> String {
-        switch n {
-        case 1: return "Joie / Liberté / Amour"
-        case 2: return "Passion"
-        case 3: return "Enthousiasme / Bonheur"
-        case 4: return "Attente positive / Croyance"
-        case 5: return "Optimisme"
-        case 6: return "Espoir"
-        case 7: return "Contentement"
-        case 8: return "Ennui"
-        case 9: return "Pessimisme"
-        case 10: return "Frustration / Impatience"
-        case 11: return "Accablement"
-        case 12: return "Déception"
-        case 13: return "Doute"
-        case 14: return "Inquiétude"
-        case 15: return "Blâme"
-        case 16: return "Découragement"
-        case 17: return "Colère"
-        case 18: return "Vengeance"
-        case 19: return "Haine / Rage"
-        case 20: return "Jalousie"
-        case 21: return "Insécurité / Culpabilité"
-        default: return "Peur / Chagrin / Dépression"
-        }
+    private static func date(_ iso: String) -> Date? {
+        // Supabase renvoie l'heure UTC avec des microsecondes ; la seconde suffit.
+        try? Date(String(iso.prefix(19)) + "Z", strategy: .iso8601)
     }
 
-    private static func emoji(for key: String) -> String {
-        segments.first(where: { $0.key == key })?.emoji ?? "✨"
+    private static func day(_ iso: String) -> String {
+        guard let date = date(iso) else { return String(iso.prefix(10)) }
+        return date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "fr_FR")))
+    }
+
+    /// Au-delà d'hier, on ne demande plus comment c'était.
+    private static func isRecent(_ iso: String) -> Bool {
+        guard let date = date(iso) else { return false }
+        return Calendar.current.isDateInToday(date) || Calendar.current.isDateInYesterday(date)
     }
 }

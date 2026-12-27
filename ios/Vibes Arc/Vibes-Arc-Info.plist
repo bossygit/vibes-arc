@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Vibes Arc programme les alarmes que tu choisis, pour te demander une intention à l’heure de tes moments.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Ta position sert à placer tes lieux et à te demander une intention quand tu y arrives ou que tu en pars. Elle reste sur cet iPhone.</string>
+</dict>
+</plist>
