@@ -292,6 +292,22 @@ class SupabaseDatabaseClient {
         };
     }
 
+    /** Avis écrit du rapport annuel ; null s'il n'existe pas encore. */
+    async getAnnualReview(year: number): Promise<unknown | null> {
+        const user = await this.getCurrentUser();
+        if (!user) return null;
+
+        const { data, error } = await this.supabase
+            .from('annual_reviews')
+            .select('content')
+            .eq('user_id', user.id)
+            .eq('year', year)
+            .maybeSingle();
+
+        if (error) throw error;
+        return data?.content ?? null;
+    }
+
     async getHabits(): Promise<Habit[]> {
         const user = await this.getCurrentUser();
         if (!user) return [];

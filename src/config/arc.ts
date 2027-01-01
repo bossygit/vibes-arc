@@ -297,6 +297,12 @@ export const ARC_MODULES: ArcModule[] = [
         isNew: true,
     },
     {
+        view: 'report2026', stage: 'evolution', group: 'Comprendre', emoji: '📅',
+        label: 'Rapport 2026',
+        purpose: 'Une année de signaux et d’identités en images, avec un avis franc.',
+        isNew: true,
+    },
+    {
         view: 'vibesInsights', stage: 'evolution', group: 'Comprendre', emoji: '🧠',
         label: 'Vibes AI',
         purpose: 'Corrélations et tendances détectées dans toutes tes données.',

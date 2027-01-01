@@ -30,6 +30,7 @@ import VibesCanvas from '@/components/visualizations/VibesCanvas';
 import DailyAlignment from '@/components/DailyAlignment';
 import LifeExperiments from '@/components/LifeExperiments';
 import VibesInsights from '@/components/VibesInsights';
+import Report2026View from '@/components/report/Report2026View';
 import SegmentIntendingView from '@/components/SegmentIntendingView';
 import JournalView from '@/components/JournalView';
 import NutritionView from '@/components/nutrition/NutritionView';
@@ -205,6 +206,18 @@ function App() {
                         }
                     >
                         <CoherenceView />
+                    </ErrorBoundary>
+                );
+            case 'report2026':
+                return (
+                    <ErrorBoundary
+                        fallback={
+                            <div className="p-6 text-center text-sm text-slate-500">
+                                Le rapport n'a pas pu s'afficher. Recharge la page pour réessayer.
+                            </div>
+                        }
+                    >
+                        <Report2026View />
                     </ErrorBoundary>
                 );
             case 'vibesInsights':
