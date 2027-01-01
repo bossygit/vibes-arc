@@ -47,3 +47,23 @@ Deno.test("liste de masquage : échoue si absente ou mal saisie", () => {
   assertEquals(parseHiddenIds("none"), new Set());
   for (const bad of [undefined, "", "12,abc", "abc"]) assertThrows(() => parseHiddenIds(bad));
 });
+
+Deno.test("identifiant masqué inconnu : échoue au lieu de tout montrer", () => {
+  assertThrows(() => run(new Set([12]))); // "1,2" mal tapé en "12"
+  assertThrows(() => run(new Set([2, 99])));
+});
+
+Deno.test("identité liée seulement à une habitude masquée : absente", () => {
+  const identity = (id: number, name: string) => ({ id, name, description: null });
+  const s = buildSummary({
+    ...rows,
+    identities: [identity(9, "Lecteur"), identity(10, "Discrète"), identity(11, "Libre"), identity(12, "Partagée")],
+    links: [
+      { habit_id: 1, identity_id: 9 },
+      { habit_id: 2, identity_id: 10 },
+      { habit_id: 1, identity_id: 12 },
+      { habit_id: 2, identity_id: 12 },
+    ],
+  }, { period: "weekly", now, hidden: new Set([2]) });
+  assertEquals(s.identities.map((i) => i.name), ["Lecteur", "Libre", "Partagée"]);
+});

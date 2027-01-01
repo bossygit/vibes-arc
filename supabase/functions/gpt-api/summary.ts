@@ -35,6 +35,19 @@ export function buildSummary(rows: Rows, opts: { period: Period; now: Date; hidd
   const length = LENGTH[opts.period];
   const start = today - length + 1;
 
+  // Un identifiant qui ne correspond à rien est une faute de frappe, ou une habitude
+  // recréée : on refuse de répondre plutôt que de montrer ce qui devait rester caché.
+  const known = new Set(rows.habits.map((h) => h.id));
+  for (const id of opts.hidden) {
+    if (!known.has(id)) throw new Error(`GPT_HIDDEN_HABIT_IDS : habitude ${id} introuvable`);
+  }
+
+  // Une identité portée seulement par des habitudes masquées les trahirait.
+  const onlyHidden = (identityId: number): boolean => {
+    const linked = rows.links.filter((l) => l.identity_id === identityId);
+    return linked.length > 0 && linked.every((l) => opts.hidden.has(l.habit_id));
+  };
+
   const done = new Map<number, Set<number>>();
   for (const p of rows.progress) {
     if (!done.has(p.habit_id)) done.set(p.habit_id, new Set());
@@ -82,6 +95,6 @@ export function buildSummary(rows: Rows, opts: { period: Period; now: Date; hidd
       habits: todayHabits,
     },
     habits,
-    identities: rows.identities.map((i) => ({ name: i.name, description: i.description })),
+    identities: rows.identities.filter((i) => !onlyHidden(i.id)).map((i) => ({ name: i.name, description: i.description })),
   };
 }

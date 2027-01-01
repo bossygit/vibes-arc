@@ -14,7 +14,7 @@ La fonction `supabase/functions/gpt-api` donne à un GPT les signaux du jour, le
        supabase functions deploy gpt-api --no-verify-jwt --project-ref knpvbwlfdriavrebvzdy
 
 4. Vérifier : sans clé → 401 ; avec clé → 200 ; aucun texte masqué dans la réponse
-   (identités comprises) ; réponse de moins de 100 000 caractères.
+   (identités comprises) ; listes non vides ; séries égales à celles de `coach-api/habits` ; réponse de moins de 100 000 caractères.
 
 ## Dans ChatGPT
 
@@ -23,5 +23,8 @@ en-tête `x-api-key`, visibilité « moi seulement ».
 
 ## Masquer une habitude, révoquer
 
-- Une habitude recréée change d'identifiant : mettre à jour `GPT_HIDDEN_HABIT_IDS`.
+- Si un identifiant masqué ne correspond à aucune habitude (faute de frappe, habitude supprimée
+  ou recréée), la fonction répond 500 jusqu'à la mise à jour de `GPT_HIDDEN_HABIT_IDS`.
+- Une identité liée seulement à des habitudes masquées est retirée. Une identité partagée ou sans
+  lien reste visible : relire la réponse avant de connecter le GPT.
 - Révoquer : `supabase secrets set --project-ref knpvbwlfdriavrebvzdy GPT_API_KEY=<nouvelle clé>`.

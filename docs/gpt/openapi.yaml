@@ -57,7 +57,7 @@ components:
                 properties:
                   name: { type: string }
                   type: { type: string, enum: [start, stop], description: "start : à faire ; stop : à arrêter" }
-                  completed: { type: boolean }
+                  completed: { type: boolean, description: "true : journée réussie. Pour une habitude stop, la chose à arrêter a été évitée." }
         habits:
           type: array
           items:
