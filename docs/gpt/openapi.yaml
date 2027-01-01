@@ -1,0 +1,81 @@
+openapi: 3.1.0
+info:
+  title: Vibes Arc (lecture)
+  description: Signaux du jour, habitudes et identités. Lecture seule.
+  version: 1.0.0
+servers:
+  - url: https://knpvbwlfdriavrebvzdy.supabase.co/functions/v1/gpt-api
+paths:
+  /summary:
+    get:
+      operationId: getSummary
+      summary: Résumé des signaux du jour, des habitudes et des identités
+      parameters:
+        - name: period
+          in: query
+          required: false
+          description: Durée sur laquelle calculer les taux, finissant aujourd'hui.
+          schema:
+            type: string
+            enum: [daily, weekly, monthly, quarterly]
+            default: weekly
+      responses:
+        "200":
+          description: Résumé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Summary"
+        "401":
+          description: Clé absente ou invalide
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: x-api-key
+  schemas:
+    Summary:
+      type: object
+      properties:
+        period:
+          type: object
+          properties:
+            type: { type: string }
+            start: { type: string, format: date }
+            end: { type: string, format: date }
+        today:
+          type: object
+          properties:
+            date: { type: string, format: date }
+            total: { type: integer }
+            completed: { type: integer }
+            habits:
+              type: array
+              items:
+                type: object
+                properties:
+                  name: { type: string }
+                  type: { type: string, enum: [start, stop], description: "start : à faire ; stop : à arrêter" }
+                  completed: { type: boolean }
+        habits:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              type: { type: string, enum: [start, stop] }
+              active: { type: boolean, description: "false : terminée ou pas commencée" }
+              currentStreak: { type: integer, description: Jours consécutifs }
+              periodCompletionRate: { type: number, description: Pourcentage sur la période }
+              trend: { type: [number, "null"], description: Écart en points avec la période précédente }
+              identities: { type: array, items: { type: string } }
+        identities:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              description: { type: [string, "null"] }
+security:
+  - apiKey: []
