@@ -38,6 +38,14 @@ try {
     assert.notDeepEqual(m.suggestedThoughts(22), m.suggestedThoughts(5));
     for (const f of m.FEELINGS) assert.equal(m.suggestedThoughts(f.score).length, 3);
 
+    // Désir au cœur du solide : le choix explicite, sinon le sujet s'il est le titre d'un désir
+    const desires = [{ id: 1, title: 'Ma maison' }, { id: 2, title: 'Écrire un livre' }];
+    assert.equal(m.heartDesireId(2, 'Ma maison', desires), 2, 'le choix passe avant le sujet');
+    assert.equal(m.heartDesireId(undefined, '  ma maison ', desires), 1);
+    assert.equal(m.heartDesireId(undefined, 'Un sujet libre', desires), null);
+    assert.equal(m.heartDesireId(9, 'Écrire un livre', desires), 2, 'désir disparu ou sans symbole : on retombe sur le sujet');
+    assert.equal(m.heartDesireId(undefined, '', []), null);
+
     // Contradictions : mots entiers seulement, jamais pendant qu'on écrit « maison »
     assert.deepEqual(m.findDoubts('Je veux avancer, mais c’est trop dur.'), ['mais', 'c’est trop dur']);
     assert.deepEqual(m.findDoubts('mais'), [], 'mot pas encore terminé');

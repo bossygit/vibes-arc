@@ -11,6 +11,8 @@ export interface FocusShapeData {
     quarters: Record<string, number>;
     /** shapeId -> nombre de fois où il a été terminé */
     completions: Record<string, number>;
+    /** shapeId -> désir dont le symbole apparaît quand il est terminé */
+    hearts: Record<string, number>;
     /** Pensée choisie pour plusieurs jours */
     kept: KeptThought | null;
 }
@@ -35,6 +37,7 @@ export function loadFocusShapeData(): FocusShapeData {
         shapes,
         quarters: (parsed.quarters ?? {}) as Record<string, number>,
         completions,
+        hearts: (parsed.hearts ?? {}) as Record<string, number>,
         kept: (parsed.kept ?? null) as KeptThought | null,
     };
 }

@@ -24,6 +24,8 @@ import {
 } from '@/utils/focus/focusSession';
 import FeelingPicker from './FeelingPicker';
 import PolyhedronVisual from './PolyhedronVisual';
+import SolidHeart from './SolidHeart';
+import type { DesireSymbol } from '@/types/desireSymbol';
 
 const SOUND_KEY = 'vibes-arc-focus-sound';
 
@@ -72,6 +74,8 @@ interface FocusRunnerProps {
     quarters: number;
     /** Jours où cette pensée a été tenue, si elle est gardée (0 sinon) */
     keptDays: number;
+    /** Symbole révélé quand cette séance termine le solide */
+    heart?: DesireSymbol | null;
     /** Enregistre la séance (un palier au moins) et avance le solide */
     onHeld: (session: Omit<FocusSession, 'id'>) => { session: FocusSession; shapeCompleted: boolean };
     onAfter: (id: string, after: number) => void;
@@ -79,7 +83,7 @@ interface FocusRunnerProps {
     onClose: () => void;
 }
 
-const FocusRunner: React.FC<FocusRunnerProps> = ({ thought, goal, before, shape, faces, quarters, keptDays, onHeld, onAfter, onAgain, onClose }) => {
+const FocusRunner: React.FC<FocusRunnerProps> = ({ thought, goal, before, shape, faces, quarters, keptDays, heart = null, onHeld, onAfter, onAgain, onClose }) => {
     const [stage, setStage] = useState<Stage>('ready');
     const [seconds, setSeconds] = useState(0);
     const [text, setText] = useState('');
@@ -308,7 +312,7 @@ const FocusRunner: React.FC<FocusRunnerProps> = ({ thought, goal, before, shape,
                 ) : saved && (
                     <div className="w-full max-w-xl mx-auto flex-1 flex flex-col justify-center gap-7">
                         <div className="text-center">
-                            <div className="flex justify-center">{solid(180)}</div>
+                            <div className="flex justify-center"><SolidHeart symbol={saved.shapeCompleted ? heart : null}>{solid(180)}</SolidHeart></div>
                             <p className="text-2xl font-semibold mt-2">{saved.session.seconds} secondes sans t’arrêter.</p>
                             <p className="text-white/80 mt-1">
                                 {saved.shapeCompleted

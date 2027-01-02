@@ -327,3 +327,10 @@ export function summarize(sessions: FocusSession[], now: Date = new Date()): Foc
         recent,
     };
 }
+
+/** Désir dont le symbole habite le solide : celui qu'on a choisi, sinon celui dont le titre est le sujet écrit. */
+export function heartDesireId(chosen: number | undefined, thought: string, desires: { id: number; title: string }[]): number | null {
+    if (desires.some((d) => d.id === chosen)) return chosen!;
+    const subject = thought.trim().toLowerCase();
+    return desires.find((d) => d.title.trim().toLowerCase() === subject)?.id ?? null;
+}

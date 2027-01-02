@@ -7,13 +7,16 @@ import { format, parseISO } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { useAppStore } from '@/store/useAppStore';
 import { useFocusStore } from '@/store/useFocusStore';
+import { useSymbolStore } from '@/store/useSymbolStore';
+import SolidHeart from '@/components/focus/SolidHeart';
+import { symbolForDesire } from '@/utils/symbols/symbolModel';
 import { POLYHEDRA, firstUnfilledFace, getPolyhedron } from '@/data/focusPolyhedra';
 import FeelingPicker from '@/components/focus/FeelingPicker';
 import FocusDashboard from '@/components/focus/FocusDashboard';
 import FocusRunner from '@/components/focus/FocusRunner';
 import PolyhedronVisual from '@/components/focus/PolyhedronVisual';
 import { useFocusPractice } from '@/components/focus/useFocusPractice';
-import { daysHeld, easySubjects, suggestedThoughts, summarize, type FocusGoal } from '@/utils/focus/focusSession';
+import { daysHeld, easySubjects, heartDesireId, suggestedThoughts, summarize, type FocusGoal } from '@/utils/focus/focusSession';
 import { todayLocalISO } from '@/utils/dateUtils';
 
 const GOALS: { value: FocusGoal; detail: string }[] = [
@@ -51,6 +54,9 @@ const FocusHoldView: React.FC = () => {
     const [run, setRun] = useState<number | null>(null);
 
     useEffect(() => { void sync(); }, [sync]);
+    const symbols = useSymbolStore((s) => s.symbols);
+    const syncSymbols = useSymbolStore((s) => s.sync);
+    useEffect(() => { void syncSymbols(); }, [syncSymbols]);
 
     const summary = useMemo(() => summarize(sessions), [sessions]);
     const suggestions = suggestedThoughts(before);
@@ -64,6 +70,22 @@ const FocusHoldView: React.FC = () => {
     const activeDesires = desires.filter((d) => d.status !== 'closed').map((d) => d.title).slice(0, 4);
 
     const completions = solid.completions[shape.id] ?? 0;
+    const complete = faces.length >= shape.faceCount;
+    const symbolDesires = desires.filter((d) => d.status !== 'closed' && symbolForDesire(d.id, symbols));
+    const chosenHeart = solid.hearts[shape.id];
+    const heartId = heartDesireId(chosenHeart, thought, symbolDesires);
+    const heart = heartId === null ? null : symbolForDesire(heartId, symbols);
+    const setHeart = (id: number | null) => setSolid((d) => {
+        const hearts = { ...d.hearts };
+        if (id === null) delete hearts[shape.id];
+        else hearts[shape.id] = id;
+        return { ...d, hearts };
+    });
+    // Le désir reconnu au sujet écrit reste au cœur du solide, même si le sujet change ensuite.
+    const holdHeart: typeof onHeld = (session) => {
+        if (heartId !== null && chosenHeart !== heartId) setHeart(heartId);
+        return onHeld(session);
+    };
 
     const pick = (t: string) => {
         setThought(t);
@@ -158,7 +180,9 @@ const FocusHoldView: React.FC = () => {
                 <section className="card" aria-labelledby="focus-solide">
                     <h2 id="focus-solide" className="text-lg font-semibold text-slate-900">{shape.name}</h2>
                     <div className="flex justify-center my-2">
-                        <PolyhedronVisual shape={shape} filledFaces={faces} currentFace={firstUnfilledFace(shape, faces)} faceProgress={quarters / 4} size={190} interactive autoRotate />
+                        <SolidHeart symbol={complete ? heart : null}>
+                            <PolyhedronVisual shape={shape} filledFaces={faces} currentFace={firstUnfilledFace(shape, faces)} faceProgress={quarters / 4} size={190} interactive autoRotate />
+                        </SolidHeart>
                     </div>
                     <p className="text-slate-700">
                         {faces.length >= shape.faceCount ? 'Terminé. Il recommence à ta prochaine séance.' : `${faces.length} face${faces.length > 1 ? 's' : ''} sur ${shape.faceCount}.`}
@@ -171,6 +195,18 @@ const FocusHoldView: React.FC = () => {
                             {POLYHEDRA.map((p) => <option key={p.id} value={p.id}>{p.name}, {p.faceCount} faces</option>)}
                         </select>
                     </label>
+                    {symbolDesires.length > 0 ? (
+                        <label className="block mt-4 text-sm font-medium text-slate-700">
+                            Désir au cœur du solide
+                            <select value={heartId ?? ''} onChange={(e) => setHeart(e.target.value ? Number(e.target.value) : null)} className="input-field mt-1 bg-white">
+                                <option value="">Selon le sujet écrit</option>
+                                {symbolDesires.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
+                            </select>
+                            <span className="block mt-1 font-normal text-slate-600">Son symbole apparaît quand toutes les faces sont remplies.</span>
+                        </label>
+                    ) : (
+                        <p className="mt-4 text-sm text-slate-600">Crée le symbole d’un désir dans « Symbole &amp; émotion » : il apparaîtra au centre du solide terminé.</p>
+                    )}
                 </section>
             </div>
 
@@ -186,7 +222,8 @@ const FocusHoldView: React.FC = () => {
                     faces={faces}
                     quarters={quarters}
                     keptDays={keeping ? keptDays : 0}
-                    onHeld={onHeld}
+                    heart={heart}
+                    onHeld={holdHeart}
                     onAfter={(id, after) => { setAfter(id, after); setBefore(after); }}
                     onAgain={() => setRun(Date.now())}
                     onClose={() => setRun(null)}
